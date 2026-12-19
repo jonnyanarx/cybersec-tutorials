@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+(function(){ var t=null; try{ t=localStorage.getItem('cybersec-tutorials:theme'); }catch(e){}
+  if(t!=='light'&&t!=='dark') t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+  document.documentElement.setAttribute('data-theme',t); })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cybersecurity tutorials</title>
 <meta name="description" content="Free interactive cybersecurity lessons with hands-on games: SQL injection and TLS.">
@@ -28,11 +33,18 @@ h1{font-size:2.3rem;line-height:1.15;margin:8px 0 12px}
 .go{display:inline-block;margin-top:6px;font-weight:600;color:var(--accent)}
 footer{margin-top:44px;font-size:.84rem;color:var(--muted)}
 footer button{font:inherit;font-size:.8rem;padding:4px 10px;border-radius:20px;border:1px solid #c9c6bb;background:#fff;cursor:pointer}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.themebtn{font:inherit;font-size:.85rem;border:1px solid var(--line);border-radius:20px;padding:4px 12px;background:var(--paper);color:var(--ink);cursor:pointer}
+html[data-theme="dark"]{color-scheme:dark;--bg:#14161b;--paper:#1d2027;--ink:#e4e6eb;--muted:#9aa1ad;--line:#30343e;--accent:#8ea4ff;--accent-soft:#222a48;--ok:#5fc27c}
+html[data-theme="dark"] .card p{color:#c9ccd3}
+html[data-theme="dark"] .card:hover{box-shadow:0 6px 22px rgba(0,0,0,.4)}
+html[data-theme="dark"] .bar{background:#30343e}
+html[data-theme="dark"] footer button{background:#252932;border-color:#464c59;color:var(--ink)}
 </style>
 </head>
 <body>
 <main>
-  <div class="kicker">Hands-on lessons</div>
+  <div class="top"><div class="kicker">Hands-on lessons</div><button class="themebtn" id="themeBtn" type="button">🌙 Night</button></div>
   <h1>Cybersecurity tutorials</h1>
   <p class="lead">Interactive lessons that explain how attacks and defences really work. Each one runs entirely in your browser, with labs and games you can play.</p>
 
@@ -85,6 +97,13 @@ footer button{font:inherit;font-size:.8rem;padding:4px 10px;border-radius:20px;b
     location.reload();
   };
 }
+/* Night mode toggle (choice saved per browser, shared by all tutorials) */
+(function(){
+  const b=document.getElementById('themeBtn'); if(!b) return;
+  const show=()=>{ const d=document.documentElement.getAttribute('data-theme')==='dark'; b.textContent=d?'☀️ Day':'🌙 Night'; b.setAttribute('aria-pressed',d?'true':'false'); b.title=d?'Switch to day mode':'Switch to night mode'; };
+  b.onclick=()=>{ const t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'; document.documentElement.setAttribute('data-theme',t); try{ localStorage.setItem('cybersec-tutorials:theme',t); }catch(e){} show(); };
+  show();
+})();
 </script>
 </body>
 </html>

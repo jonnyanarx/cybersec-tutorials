@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+(function(){ var t=null; try{ t=localStorage.getItem('cybersec-tutorials:theme'); }catch(e){}
+  if(t!=='light'&&t!=='dark') t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+  document.documentElement.setAttribute('data-theme',t); })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SQL injection lesson: the boolean-blind false positive</title>
 <meta name="claude:search" content="A step-by-step SQL injection lesson built around a scanner finding that turned out to be a false positive. Readers play with a mini SQL database injection lab, a detective game comparing a real SQL server with a fuzzy search engine, and a scanner simulator, then take a quiz. Sidebar navigation, code-highlighted queries, interactive tutorial for AppSec and DAST support engineers.">
@@ -179,12 +184,61 @@ section.step.prose{max-width:none}
 section.step.prose > *{max-width:800px;margin-left:auto;margin-right:auto}
 p code,li code,td code{overflow-wrap:anywhere}
 @media (max-width:760px){main table{display:block;overflow-x:auto;max-width:100%}main select{max-width:100%}main label{white-space:normal}.toggles{grid-template-columns:1fr}}
+
+/* ===== night mode ===== */
+.themebtn{font-size:.8rem;border:1px solid var(--line);border-radius:20px;padding:3px 10px;background:var(--paper);color:var(--ink);cursor:pointer;margin-left:auto}
+html[data-theme="dark"]{color-scheme:dark;
+  --bg:#14161b; --paper:#1d2027; --ink:#e4e6eb; --muted:#9aa1ad; --line:#30343e;
+  --accent:#8ea4ff; --accent-soft:#222a48; --ok:#5fc27c; --ok-soft:#1b3024;
+  --bad:#ff7a9c; --bad-soft:#3a1d28; --warn:#f2a65a; --warn-soft:#382817; --code-bg:#262a33}
+html[data-theme="dark"] th{background:#262a33}
+html[data-theme="dark"] nav.side{background:#181a20}
+html[data-theme="dark"] nav.side li a:hover,html[data-theme="dark"] .tutnav a:hover,html[data-theme="dark"] button:hover{background:#2a2e38}
+html[data-theme="dark"] nav.side li a .n,html[data-theme="dark"] .progress,html[data-theme="dark"] .progbox .pbar,html[data-theme="dark"] .wait .bar{background:#30343e}
+html[data-theme="dark"] nav.side li a.seen .n{background:#2e3b6b}
+html[data-theme="dark"] nav.side li a.active .n,html[data-theme="dark"] button.primary,html[data-theme="dark"] .echips button.on,html[data-theme="dark"] .tutnav a.here{background:#4562d8;border-color:#4562d8;color:#fff}
+html[data-theme="dark"] button.primary:hover{background:#5571e6}
+html[data-theme="dark"] .progress div{background:#6f88f5}
+html[data-theme="dark"] .missions li.done .check{color:#0f1a13}
+html[data-theme="dark"] .callout.plain{border-color:#9d93ff;background:#262240}
+html[data-theme="dark"] .tag.neutral,html[data-theme="dark"] .verdict.neutral,html[data-theme="dark"] .outcome.nothing,html[data-theme="dark"] .checks li.skip,html[data-theme="dark"] .info span,html[data-theme="dark"] .browser .bar{background:#2a2e37}
+html[data-theme="dark"] .game{border-color:#4b5263;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+html[data-theme="dark"] select,html[data-theme="dark"] input[type=text],html[data-theme="dark"] input[type=number],html[data-theme="dark"] textarea,html[data-theme="dark"] button{background:#252932;border-color:#464c59;color:var(--ink)}
+html[data-theme="dark"] button.chip{background:#262a33}
+html[data-theme="dark"] button.danger{border-color:var(--bad);color:var(--bad)}
+html[data-theme="dark"] button.right{background:var(--ok-soft);border-color:var(--ok)}
+html[data-theme="dark"] button.wrong{background:var(--bad-soft);border-color:var(--bad)}
+html[data-theme="dark"] .panel,html[data-theme="dark"] .toggles fieldset{background:#191c22}
+html[data-theme="dark"] .missions li,html[data-theme="dark"] .cert,html[data-theme="dark"] .hsmsgs li .bar,html[data-theme="dark"] .tutnav a,html[data-theme="dark"] .progbox,html[data-theme="dark"] .themebtn{background:var(--paper)}
+html[data-theme="dark"] .missions li.done{background:var(--ok-soft);border-color:#2f6a42}
+html[data-theme="dark"] .missions .check{border-color:#59606e}
+html[data-theme="dark"] .missions .tip{background:#36301a;border-left-color:#e0b100}
+html[data-theme="dark"] .dbt tr.new td,html[data-theme="dark"] .names li.only{background:#4a4220}
+html[data-theme="dark"] .calc .hl{background:#5a4c12}
+html[data-theme="dark"] .loglist tr:hover td{background:#262a33}
+html[data-theme="dark"] .loglist tr.sel td{background:#222a48}
+html[data-theme="dark"] .tokens span{background:#222a48;color:#b9c6ff}
+html[data-theme="dark"] .tokens span.drop{background:#2a2e37;color:#7d8390}
+html[data-theme="dark"] .keycard.pub{border-color:#2f6a42}
+html[data-theme="dark"] .keycard.priv{border-color:#6c2f45}
+html[data-theme="dark"] .cert .ch{background:#232a44}
+html[data-theme="dark"] .chain .lnk.root{background:#352e16;border-color:#d9a400}
+html[data-theme="dark"] .hsmsgs li .bar.enc{background:#1b3024}
+html[data-theme="dark"] .browser{background:#1d2027;border-color:#464c59}
+html[data-theme="dark"] .browser .bar .url{background:#14161b}
+html[data-theme="dark"] .browser .page.warnpage{background:#36191d}
+html[data-theme="dark"] .browser .page.warnpage h5,html[data-theme="dark"] .btn-unsafe{color:#ff8f8f}
+html[data-theme="dark"] .browser .page .fake{background:#252932}
+html[data-theme="dark"] .sql,html[data-theme="dark"] .resp,html[data-theme="dark"] .simlog,html[data-theme="dark"] .hashout{background:#101218;box-shadow:inset 0 0 0 1px #2c313c}
+html[data-theme="dark"] [style*="#fff3c4"],html[data-theme="dark"] [style*="#ffd3df"]{color:#1f2328}
+html[data-theme="dark"] [style*="background:#fbfaf7"]{background:var(--paper)!important}
+html[data-theme="dark"] [style*="background:#e5f4e8"]{background:var(--ok-soft)!important}
 </style>
 </head>
 <body>
 <div class="layout">
 <nav class="side">
-  <div class="tutnav"><a href="../index.html">← All tutorials</a><a href="../sqli/index.html" class="here">SQL injection</a><a href="../tls/index.html">TLS</a></div>
+  <div class="tutnav"><a href="../index.html">← All tutorials</a><a href="../sqli/index.html" class="here">SQL injection</a><a href="../tls/index.html">TLS</a><button class="themebtn" id="themeBtn" type="button">🌙 Night</button></div>
   <div class="brand">SQLi, step by step</div>
   <div class="sub">Built on a real customer false positive (Dec 2026)</div>
   <div class="progress"><div id="prog"></div></div>
@@ -219,7 +273,6 @@ p code,li code,td code{overflow-wrap:anywhere}
     <div><b>3.</b> Understand why a search engine fools boolean-blind detection</div>
     <div><b>4.</b> Prove or disprove a SQLi finding from evidence</div>
   </div>
-  <p class="mini" style="margin-top:14px">Source: a real support investigation (scanner engine logs and API data), anonymized: names and identifiers are changed. The two games run entirely in this page: the "database" and the "search engine" are small simulations written in JavaScript, not the customer's systems.</p>
 </div>
 
 <!-- ============================ STEP 1 ============================ -->
@@ -357,7 +410,6 @@ var rows = db.Query(sql);</code></pre>
 
   <div class="prose">
     <div class="callout plain"><b>What the lab shows, in one sentence</b>Every attack works only because the input crosses from "data" into "code": the pink part of the query is text you typed that the database ran as instructions.</div>
-    <p class="mini">Simplifications: one dialect (SQL Server-like), a subset of SQL, and UNION type rules are relaxed. Real SQL Server is stricter, but the behaviour you see is the same in spirit.</p>
   </div>
 </section>
 
@@ -680,9 +732,8 @@ cmd.Parameters.AddWithValue("@p", "%" + searchValue + "%");</code></pre>
     <tr><td>6</td><td><code>zzzz and</code></td><td>nothing</td><td>the same "AND" names</td></tr>
   </table>
 
-  <h3>Suggested false-positive reason (from the note, not applied yet)</h3>
+  <h3>Suggested false-positive reason</h3>
   <div class="card mini" style="color:var(--ink)">Fuzzy full-text (Elasticsearch-style) suggestion endpoint. Responses depend only on the search terms. Boolean true/false pairs (1=1 vs 1=2, all quoting styles) return identical responses; the same false condition with different random comment tags returns different responses; no DBMS errors, no extraction.</div>
-  <p class="mini">Open points: Elasticsearch is inferred, not confirmed by the customer; the exact comparison that triggered the heuristic isn't logged.</p>
 </section>
 
 <!-- ============================ STEP 13 ============================ -->
@@ -729,7 +780,6 @@ cmd.Parameters.AddWithValue("@p", "%" + searchValue + "%");</code></pre>
     <tr><td>Model binding (ASP.NET)</td><td>The framework converts JSON into typed objects and answers 400 when types don't match.</td></tr>
     <tr><td>Repeater</td><td>Bright's agent inside the customer network that relays scanner traffic to internal hosts.</td></tr>
   </table>
-  <p class="mini" style="margin-top:30px">Lesson generated 2026-12-12 from the vault note "SQLi false positive investigation". The games are simulations for learning; their SQL engine and search scoring are simplified.</p>
 </section>
 </main>
 </div>
@@ -1431,6 +1481,14 @@ function onScroll(){
 }
 window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
 renderProgBox();
+/* Night mode toggle (choice saved per browser, shared by all tutorials) */
+(function(){
+  const b=document.getElementById('themeBtn'); if(!b) return;
+  const show=()=>{ const d=document.documentElement.getAttribute('data-theme')==='dark'; b.textContent=d?'☀️ Day':'🌙 Night'; b.setAttribute('aria-pressed',d?'true':'false'); b.title=d?'Switch to day mode':'Switch to night mode'; };
+  b.onclick=()=>{ const t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'; document.documentElement.setAttribute('data-theme',t); try{ localStorage.setItem('cybersec-tutorials:theme',t); }catch(e){} show(); };
+  show();
+})();
+
 </script>
 </body>
 </html>
