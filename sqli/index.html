@@ -239,7 +239,7 @@ html[data-theme="dark"] [style*="background:#e5f4e8"]{background:var(--ok-soft)!
 <body>
 <div class="layout">
 <nav class="side">
-  <div class="tutnav"><a href="../index.html">← All tutorials</a><a href="../sqli/index.html" class="here">SQL injection</a><a href="../tls/index.html">TLS</a><button class="themebtn" id="themeBtn" type="button">🌙 Night</button></div>
+  <div class="tutnav"><a href="../index.html">← All tutorials</a><button class="themebtn" id="themeBtn" type="button">🌙 Night</button></div>
   <div class="brand">SQLi, step by step</div>
   <div class="progress"><div id="prog"></div></div>
   <div class="progbox" id="progBox"></div>
@@ -298,7 +298,7 @@ Content-Type: application/json
   </table>
   <p>At first sight this looks convincing: a quote and a SQL condition went in, and data came back. But "data came back" is what this endpoint does for <i>any</i> input. The real question is:</p>
   <div class="callout key"><b>The question this lesson answers</b>Did the text <code>'AND 6132=6132-- MeByKkd5</code> actually <i>run</i> as a command inside a database, or was it just treated as ordinary words to search for?</div>
-  <p>Spoiler: it was treated as words. The endpoint is a <b>fuzzy full-text search</b> (almost certainly Elasticsearch, hence <code>/es/</code> in the path), not a SQL query. To see <i>why</i> the scanner got it wrong, we first need to understand what real SQL injection looks like. That's steps 2 to 7.</p>
+  <p>Short answer: it was treated as search text. The endpoint is a <b>fuzzy full-text search</b> (almost certainly Elasticsearch, hence <code>/es/</code> in the path), not a SQL query. To see <i>why</i> the scanner got it wrong, we first need to understand what real SQL injection looks like. That's steps 2 to 7.</p>
 </section>
 
 <!-- ============================ STEP 2 ============================ -->
@@ -315,8 +315,8 @@ Content-Type: application/json
   </div>
   <p>Step 2 is where the danger lives: the API code takes text that a user typed and uses it to build an instruction for the database.</p>
 
-  <h3>A five-minute SQL crash course</h3>
-  <p>SQL is the language relational databases (SQL Server, MySQL, PostgreSQL, Oracle, SQLite) understand. Data lives in <b>tables</b>, like spreadsheets. Imagine a table <code>PricingSet</code>:</p>
+  <h3>The SQL you need for this lesson</h3>
+  <p>SQL is the language relational databases (SQL Server, MySQL, PostgreSQL, Oracle, SQLite) understand. Data lives in <b>tables</b> of rows and columns. The examples use a table <code>PricingSet</code>:</p>
   <table style="max-width:420px">
     <tr><th>Id</th><th>Name</th></tr>
     <tr><td>1</td><td>DRX_FARM_ AND_ FIELD</td></tr>
@@ -338,12 +338,12 @@ Content-Type: application/json
   </table>
 
   <h3>The logic rules you'll need</h3>
-  <p>Conditions are either TRUE or FALSE. Two tiny rules explain most SQLi payloads:</p>
+  <p>Conditions are either TRUE or FALSE. Two rules explain most SQLi payloads:</p>
   <div class="grid2">
     <div class="card"><b><code>X AND 1=2</code> is always FALSE</b><br>Because <code>1=2</code> is false, and "anything AND false" is false. Adding it to a WHERE clause removes <b>every</b> row.<br><br><b><code>X AND 1=1</code> is the same as <code>X</code></b><br>Because <code>1=1</code> is true, it changes nothing.</div>
     <div class="card"><b><code>X OR 1=1</code> is always TRUE</b><br>"Anything OR true" is true. Adding it to a WHERE clause keeps <b>every</b> row, even ones the user should never see.<br><br><b><code>X OR 1=2</code> is the same as <code>X</code></b><br>Because <code>1=2</code> is false, it changes nothing.</div>
   </div>
-  <div class="callout plain"><b>In plain words</b>If an attacker can add <code>AND something</code> to your WHERE clause, they can switch the results on and off. That on/off switch is exactly what "boolean-based" detection looks for later.</div>
+  <div class="callout plain"><b>Why this matters for detection</b>If an attacker can add <code>AND something</code> to your WHERE clause, they can switch the results on and off. That on/off switch is exactly what "boolean-based" detection looks for later.</div>
 </section>
 
 <!-- ============================ STEP 3 ============================ -->
@@ -355,7 +355,7 @@ Content-Type: application/json
 var sql = "SELECT Id, Name FROM PricingSet WHERE Name LIKE '%" + searchValue + "%'";
 var rows = db.Query(sql);</code></pre>
   <p>The database receives one long piece of text. It has <b>no way to know</b> which characters the developer wrote and which ones the user typed. It just reads the whole thing as SQL.</p>
-  <div class="callout plain"><b>An analogy</b>A waiter writes your order on a ticket, and the kitchen does <i>exactly</i> what the ticket says. You say your name is "Bob. Also, give table 5 free dessert". If the waiter copies it word for word onto the ticket, the kitchen can't tell where your name ends and an instruction begins. SQL injection is that, with a database instead of a kitchen.</div>
+  <div class="callout plain"><b>The general pattern</b>Code and data travel in one string, and a parser decides where one ends and the other begins. Whoever controls the data can move that boundary. The same bug class covers OS command injection (shell), LDAP and XPath injection, and XSS (the HTML parser). The fix is always the same idea: send data through a channel the parser never treats as code.</div>
 
   <h3>Walk-through: three inputs, three results</h3>
   <p>The <span style="background:#fff3c4;border-bottom:2px solid #e0b100">yellow underline</span> marks the characters the user typed. Watch whether they stay inside the quotes (data) or escape (code, <span style="background:#ffd3df;border-bottom:2px solid #ff5c8a">pink</span>).</p>
@@ -424,7 +424,7 @@ var rows = db.Query(sql);</code></pre>
 cmd.CommandText = "SELECT Id, Name FROM PricingSet WHERE Name LIKE @p";
 cmd.Parameters.AddWithValue("@p", "%" + searchValue + "%");</code></pre>
   <p>The SQL text is <b>fixed</b> and contains a placeholder <code>@p</code>. The user's value travels to the database <b>separately</b>. The database first understands the query's structure ("filter rows where Name matches some pattern"), and only then plugs the value in. Whatever the value contains, quotes, <code>OR 1=1</code>, <code>DROP TABLE</code>, it can only ever be a value. It never gets read as SQL.</p>
-  <div class="callout plain"><b>Analogy</b>Instead of a free-text ticket, the kitchen gets a printed form with a box labelled "Customer name". Whatever you write in that box, the kitchen treats it as a name. It never follows instructions written inside the box.</div>
+  <div class="callout plain"><b>What goes over the wire</b>With parameters, ADO.NET doesn't send one SQL string. It sends an RPC call to <code>sp_executesql</code> with the statement text and each parameter value as separate fields of the protocol (TDS). SQL Server parses and plans the statement before it looks at any value, so the value can't change the parse. A side effect: the plan is cached and reused for every value.</div>
   <p>Modern frameworks do this for you: Entity Framework / LINQ in .NET, ORMs in other languages, and search clients (an Elasticsearch client builds a JSON query object where the input is just a value).</p>
 
   <h3>The weak fix: escaping quotes</h3>

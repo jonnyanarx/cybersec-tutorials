@@ -331,7 +331,7 @@ html[data-theme="dark"] [style*="background:#e5f4e8"]{background:var(--ok-soft)!
 <body>
 <div class="layout">
 <nav class="side">
-  <div class="tutnav"><a href="../index.html">← All tutorials</a><a href="../sqli/index.html">SQL injection</a><a href="../tls/index.html" class="here">TLS</a><button class="themebtn" id="themeBtn" type="button">🌙 Night</button></div>
+  <div class="tutnav"><a href="../index.html">← All tutorials</a><button class="themebtn" id="themeBtn" type="button">🌙 Night</button></div>
   <div class="brand">TLS, step by step</div>
   <div class="sub">RSA, certificates and certificate authorities</div>
   <div class="progress"><div id="prog"></div></div>
@@ -371,9 +371,9 @@ html[data-theme="dark"] [style*="background:#e5f4e8"]{background:var(--ok-soft)!
   <div class="kicker">Step 1</div>
   <h2>Why TLS exists</h2>
   <p>When your browser talks to a website, the data passes through many machines you don't control: the café's Wi-Fi router, your internet provider, routers between countries, maybe a company proxy. With plain <code>http://</code>, every one of them can <b>read</b> the traffic (passwords, cookies, card numbers) and even <b>change</b> it (inject a fake login form, swap a download).</p>
-  <p>Plain HTTP is like sending a <b>postcard</b>: anyone who handles it can read it or rewrite it. TLS (Transport Layer Security; its old name is SSL) turns the postcard into a <b>sealed, signed envelope</b>, delivered only after checking the recipient's ID.</p>
+  <p>TLS (Transport Layer Security; SSL is its obsolete predecessor) runs on top of a TCP connection (or inside QUIC, for HTTP/3) and adds three guarantees to it:</p>
   <table>
-    <tr><th>TLS goal</th><th>Plain meaning</th><th>Without it, an attacker could…</th></tr>
+    <tr><th>TLS goal</th><th>What it means</th><th>Without it, an attacker could…</th></tr>
     <tr><td><b>Confidentiality</b></td><td>Only the two ends can read the data.</td><td>Read your password on café Wi-Fi.</td></tr>
     <tr><td><b>Integrity</b></td><td>Any change on the way is detected.</td><td>Insert malware into a download, or change an amount.</td></tr>
     <tr><td><b>Authentication</b></td><td>You are really talking to <code>bank.example</code>, not someone pretending.</td><td>Run a fake <code>bank.example</code> and collect logins.</td></tr>
@@ -390,41 +390,49 @@ html[data-theme="dark"] [style*="background:#e5f4e8"]{background:var(--ok-soft)!
   <p>TLS combines four tools. Each solves one problem and has one weakness the next tool covers.</p>
 
   <h3>1. Symmetric encryption: one shared key</h3>
-  <p>The same key locks and unlocks, like a house key you copy for a friend. Algorithms: <b>AES</b> and <b>ChaCha20</b>. It's very fast, so it encrypts all the actual web traffic.</p>
-  <p><b>Weakness:</b> both sides need the same key first. Sending the key over the network in the clear defeats the point. That's the <b>key distribution problem</b>.</p>
+  <p>A symmetric cipher uses the same secret key to encrypt and to decrypt. In TLS it protects <b>everything after the handshake</b>: every HTTP request and response, cookies, API payloads. TLS cuts that data into <b>records</b> of up to 16 KB and encrypts each record separately.</p>
+  <p>In practice TLS 1.3 uses two ciphers (the standard also lists AES-CCM, which browsers don't offer). Both are <b>AEAD</b> ciphers (Authenticated Encryption with Associated Data): one operation encrypts the record and adds a 16-byte <b>authentication tag</b>. If anyone changes even one bit of a record on the way, the tag check fails and the receiver closes the connection. So the cipher gives both confidentiality and integrity.</p>
+  <table>
+    <tr><th>Cipher</th><th>What it is</th><th>When it's chosen</th></tr>
+    <tr><td><b>AES-GCM</b> (128 or 256-bit key)</td><td>AES is a block cipher (encrypts 16-byte blocks). GCM mode turns it into a stream cipher and adds the tag.</td><td>Most servers and PCs. Modern x86 and ARM CPUs have AES instructions (AES-NI), so it runs at gigabytes per second per core.</td></tr>
+    <tr><td><b>ChaCha20-Poly1305</b> (256-bit key)</td><td>ChaCha20 is a stream cipher built from add, rotate and XOR operations. Poly1305 computes the tag.</td><td>Devices without AES hardware, such as older or cheap phones and IoT chips. In software it's faster than AES and easier to implement without timing leaks.</td></tr>
+  </table>
+  <p>You can see the choice in the <b>cipher suite</b> name the two sides agree on in the handshake, for example <code>TLS_AES_128_GCM_SHA256</code> or <code>TLS_CHACHA20_POLY1305_SHA256</code>. The first part is the record cipher. The <code>SHA256</code> part is the hash used to derive the keys. Each direction (client to server, server to client) gets its own key, and every record uses a unique nonce built from a record counter, so the same plaintext never encrypts the same way twice.</p>
+  <p><b>Weakness:</b> both sides must already have the same key. Sending it over the network in the clear would let any eavesdropper decrypt everything. This is the <b>key distribution problem</b>, and the next two tools solve it.</p>
 
   <h3>2. Asymmetric (public-key) cryptography: a key pair</h3>
-  <p>Each side has two mathematically linked keys. The <b>public key</b> can be given to anyone. The <b>private key</b> never leaves its owner. Algorithms: <b>RSA</b>, and elliptic-curve ones (ECDSA, Ed25519, X25519).</p>
+  <p>The owner (in TLS, usually the server) has two mathematically linked keys. The <b>public key</b> can be given to anyone. The <b>private key</b> never leaves its owner. Algorithms: <b>RSA</b>, <b>ECDSA</b> and <b>Ed25519</b> for signatures; <b>X25519</b> for key exchange (Step 5).</p>
   <ul>
-    <li><b>Encryption:</b> anyone can lock a message with your public key; only your private key unlocks it. Like a padlock you hand out open: anyone can snap it shut, only you have the key.</li>
-    <li><b>Signatures:</b> you "stamp" data with your private key; anyone can check the stamp with your public key. Like a wax seal only you can make.</li>
+    <li><b>Encryption:</b> data encrypted with the public key can be decrypted only with the private key. TLS 1.2 used this to send the session key (RSA key transport). TLS 1.3 removed it, for reasons explained in Step 5.</li>
+    <li><b>Signatures:</b> the private key produces a value over some data, and anyone with the public key can check that value. TLS uses signatures in two places: a CA signs each certificate, and the server signs the handshake to prove it holds the certificate's private key.</li>
   </ul>
-  <p><b>Weakness:</b> it's slow, roughly a thousand times slower than AES. So TLS uses it only at the start, to agree on a symmetric key and to prove identity.</p>
+  <p><b>Weakness:</b> it's expensive. One RSA-2048 signature takes roughly a millisecond of CPU time, while AES-GCM encrypts gigabytes per second. So TLS uses public-key operations only in the handshake, a few per connection, and never on the bulk data.</p>
 
-  <h3>3. Hash functions: a fingerprint of data</h3>
-  <p>A hash turns any input into a short, fixed-size fingerprint (SHA-256 gives 256 bits). It's one-way (you can't go back from fingerprint to data), and the smallest change in the input gives a completely different fingerprint. Try it, changing one letter:</p>
+  <h3>3. Hash functions: a fixed-size digest of data</h3>
+  <p>A cryptographic hash maps any input to a fixed-size digest (SHA-256 gives 256 bits). Three properties matter: in practice you can't recover the input from the digest or find two inputs with the same digest, and a one-bit change in the input changes about half the output bits. Try it, changing one letter:</p>
   <div class="card">
     <div class="controls"><input type="text" id="hIn" value="hello" style="flex:1 1 200px" aria-label="Text to hash"></div>
     <div class="hashout" id="hOut">…</div>
     <div class="controls"><input type="text" id="hIn2" value="hellp" style="flex:1 1 200px" aria-label="Second text to hash"></div>
     <div class="hashout" id="hOut2">…</div>
-    <div class="mini" id="hNote">SHA-256, computed by your browser. Yellow characters differ between the two fingerprints.</div>
+    <div class="mini" id="hNote">SHA-256, computed by your browser. Yellow characters differ between the two digests.</div>
   </div>
+  <p>TLS uses hashes in three places: inside every signature (the signer signs the digest, not the whole message), to derive the session keys from the key-exchange secret (HKDF), and to keep a running <b>transcript hash</b> of all handshake messages, which the server signs and both sides check at the end (Step 8).</p>
 
   <h3>4. Digital signatures: hash + private key</h3>
-  <p>To sign a document you hash it, then transform the hash with your private key. The result is the signature. To verify, anyone undoes the transform with your public key and compares the result with their own hash of the document. If even one byte changed, the hashes won't match.</p>
+  <p>To sign a document you hash it, then apply the private-key operation to the digest (for RSA: raise it to the power d mod n, see Step 3). The result is the signature. To verify, anyone applies the public-key operation to the signature and compares the result with their own hash of the document. If even one byte changed, the digests won't match.</p>
   <div class="flow">
     <div class="box"><b>Document</b>"Pay Bob 10"</div><div class="arrow">→</div>
-    <div class="box"><b>Hash</b>fingerprint of the document</div><div class="arrow">→</div>
+    <div class="box"><b>Hash</b>SHA-256 digest of the document</div><div class="arrow">→</div>
     <div class="box"><b>Private key</b>transforms the hash</div><div class="arrow">→</div>
     <div class="box"><b>Signature</b>attached to the document</div>
   </div>
   <table>
     <tr><th>Tool</th><th>Solves</th><th>Used in TLS for</th></tr>
-    <tr><td>Symmetric (AES-GCM, ChaCha20)</td><td>Fast encryption</td><td>All the actual traffic after the handshake</td></tr>
+    <tr><td>AEAD ciphers (AES-GCM, ChaCha20-Poly1305)</td><td>Fast encryption plus tamper detection</td><td>Every record after the handshake</td></tr>
     <tr><td>Key exchange (ECDHE)</td><td>Agreeing a shared key over a public network</td><td>Making the session keys (Step 5)</td></tr>
     <tr><td>Signatures (RSA, ECDSA)</td><td>Proving who created something</td><td>Certificates, and the server proving it owns its certificate (Steps 6–8)</td></tr>
-    <tr><td>Hashes (SHA-256)</td><td>Detecting any change</td><td>Inside signatures and integrity checks</td></tr>
+    <tr><td>Hashes (SHA-256, SHA-384)</td><td>Detecting any change</td><td>Signatures, key derivation, the handshake transcript</td></tr>
   </table>
 </section>
 
@@ -434,12 +442,12 @@ html[data-theme="dark"] [style*="background:#e5f4e8"]{background:var(--ok-soft)!
   <h2>How RSA works, with numbers you can check by hand</h2>
   <p>RSA (Rivest, Shamir, Adleman, 1977) is the classic public-key algorithm. Its math fits on one page. You only need one idea first.</p>
 
-  <h3>Clock arithmetic: "mod"</h3>
-  <p><code>a mod n</code> means "the remainder when you divide a by n". It's arithmetic on a clock face with n hours: on a 12-hour clock, 9 o'clock plus 5 hours is 2 o'clock, because <code>14 mod 12 = 2</code>.</p>
+  <h3>Modular arithmetic: "mod"</h3>
+  <p><code>a mod n</code> is the remainder of a divided by n, the <code>%</code> operator in most programming languages. The result is always between 0 and n−1.</p>
   <div class="calc">17 mod 5 = 2      (17 = 3×5 + 2)
 343 mod 55 = 13   (343 = 6×55 + 13)
 81 mod 40 = 1     (81 = 2×40 + 1)</div>
-  <p>Numbers "wrap around", so after a few multiplications you can't easily tell what the starting number was. That's what makes reversing RSA hard without the secret.</p>
+  <p>RSA is built on <b>modular exponentiation</b>: <code>m<sup>e</sup> mod n</code>. Computing it is fast even for 2048-bit numbers (square-and-multiply needs at most about 2 × 2048 multiplications). Going back, finding m from the result, is infeasible for large n unless you know the private exponent d.</p>
 
   <h3>The recipe, with p = 5 and q = 11</h3>
   <table>
@@ -460,7 +468,7 @@ Decrypt (only the owner, private key):   m = c<sup>d</sup> mod n
 
 m = 7  →  c = 7³ mod 55 = 343 mod 55 = <span class="hl">13</span>
 c = 13 →  m = 13²⁷ mod 55 = <span class="hl">7</span>   (the original comes back)</div>
-  <p>Why it comes back: <code>(m<sup>e</sup>)<sup>d</sup> = m<sup>e×d</sup></code>, and e × d is "a multiple of φ, plus 1". A theorem by Euler says that raising to a multiple of φ is like multiplying by 1 on this clock, so only <code>m<sup>1</sup></code> is left.</p>
+  <p>Why it comes back: <code>(m<sup>e</sup>)<sup>d</sup> = m<sup>e×d</sup></code>, and e × d = k × φ + 1 for some k. Euler's theorem says <code>m<sup>φ</sup> mod n = 1</code> (when m and n share no factor), so <code>m<sup>k×φ+1</sup> mod n = 1<sup>k</sup> × m = m</code>.</p>
 
   <h3>Sign and verify: the same math, reversed</h3>
   <div class="calc">Sign (only the owner):      s = hash<sup>d</sup> mod n
@@ -558,14 +566,20 @@ Verify (anyone):            s<sup>e</sup> mod n  must equal  hash of the receive
   <div class="prose">
   <div class="kicker">Step 5</div>
   <h2>Agreeing on a key in public: key exchange</h2>
-  <p>The browser and server need a shared symmetric key for AES. Old TLS (1.2 and earlier) often did this with RSA: the browser invented a key, encrypted it with the server's RSA public key, and sent it. It worked, but with a nasty flaw: anyone who recorded the traffic and <b>later</b> stole the server's private key could decrypt years of old sessions.</p>
-  <p>TLS 1.3 only allows <b>Diffie-Hellman</b> key exchange (in practice its elliptic-curve version, ECDHE). Each side picks a fresh random secret for <b>every connection</b>, they swap "mixed" public values, and both arrive at the same shared secret. The secret itself never travels over the network.</p>
-  <div class="callout plain"><b>Analogy: mixing paint</b>Everyone knows the base colour (yellow). Alice adds her secret colour and sends the mix; Bob does the same. Each adds their own secret to the other's mix, so both end up with yellow + Alice's + Bob's. An eavesdropper sees both mixes but can't "un-mix" paint to get the secrets.</div>
+  <p>The browser and server need a shared symmetric key for AES. Old TLS (1.2 and earlier) often did this with RSA: the browser invented a key, encrypted it with the server's RSA public key, and sent it. It worked, but it had a flaw: anyone who recorded the traffic and <b>later</b> stole the server's private key could decrypt years of old sessions.</p>
+  <p>TLS 1.3 only allows <b>Diffie-Hellman</b> key exchange (in practice its elliptic-curve version, ECDHE). Each side picks a fresh random secret for <b>every connection</b> and sends only a public value derived from it. Both sides then compute the same shared secret, which never travels over the network.</p>
+  <div class="calc">Public:   prime p, base g
+Browser:  secret a, sends A = g<sup>a</sup> mod p
+Server:   secret b, sends B = g<sup>b</sup> mod p
+
+Browser computes B<sup>a</sup> mod p = g<sup>ab</sup> mod p
+Server  computes A<sup>b</sup> mod p = g<sup>ab</sup> mod p   (the same number)</div>
+  <p>The shared secret goes through HKDF to produce the AES-GCM or ChaCha20-Poly1305 keys from Step 2, one per direction.</p>
   <p>Here is the same idea with real numbers. Move the sliders:</p>
   </div>
 
   <div class="game" id="dhGame">
-    <h3>🎨 Diffie-Hellman with small numbers</h3>
+    <h3>🔑 Diffie-Hellman with small numbers</h3>
     <p class="mini" style="margin-top:0">Public for everyone: prime <b>p = 23</b> and base <b>g = 5</b>.</p>
     <div class="dh">
       <div class="panel"><h4>Browser (Alice)</h4>
@@ -832,12 +846,12 @@ curl -v https://shop.example/ -o /dev/null</code></pre>
   <table>
     <tr><th>Term</th><th>Meaning</th></tr>
     <tr><td>TLS / SSL</td><td>Transport Layer Security, the protocol behind HTTPS. SSL is its obsolete predecessor; the name stuck ("SSL certificate").</td></tr>
-    <tr><td>Symmetric encryption</td><td>One shared key locks and unlocks (AES, ChaCha20). Fast; used for the actual data.</td></tr>
+    <tr><td>Symmetric encryption</td><td>The same key encrypts and decrypts. In TLS 1.3: AES-GCM or ChaCha20-Poly1305, used for every record after the handshake.</td></tr>
     <tr><td>Asymmetric / public-key crypto</td><td>A key pair: public key for everyone, private key kept secret (RSA, ECDSA).</td></tr>
     <tr><td>RSA</td><td>Public-key algorithm based on the difficulty of factoring n = p × q.</td></tr>
     <tr><td>φ(n) (phi)</td><td>(p−1)(q−1) in RSA. Needed to compute the private exponent d.</td></tr>
-    <tr><td>mod</td><td>The remainder after division. "Clock arithmetic".</td></tr>
-    <tr><td>Hash (SHA-256)</td><td>One-way fingerprint of data. Any change gives a completely different hash.</td></tr>
+    <tr><td>mod</td><td>The remainder after division, the <code>%</code> operator.</td></tr>
+    <tr><td>Hash (SHA-256)</td><td>Fixed-size digest of data. You can't reverse it, and any change gives a completely different digest.</td></tr>
     <tr><td>Digital signature</td><td>A hash transformed with a private key; verifiable by anyone with the public key.</td></tr>
     <tr><td>Diffie-Hellman / ECDHE</td><td>Key exchange: two sides agree a shared secret over a public channel without sending it.</td></tr>
     <tr><td>Forward secrecy</td><td>Stealing a server's long-term key later can't decrypt recorded sessions. Always on in TLS 1.3.</td></tr>
@@ -1142,7 +1156,7 @@ $('dhA').oninput=$('dhB').oninput=dh; dh();
    ===================================================================== */
 const HS=[
   {from:'c',name:'ClientHello',enc:false,fields:'versions: TLS 1.3\ncipher suites: TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256, …\nkey_share: X25519 public value (like A in Step 5)\nserver_name (SNI): shop.example\nrandom: 32 random bytes',
-   does:'The browser says hello: which TLS versions and algorithms it supports, its half of the key exchange, and which site it wants (SNI), so a server hosting many sites can pick the right certificate.',
+   does:'The browser lists the TLS versions and cipher suites it supports, sends its half of the key exchange, and names the site it wants (SNI), so a server hosting many sites can pick the right certificate.',
    eve:'Everything, in plain text, including the site name <code>shop.example</code>. The key share is public anyway. (A newer extension, Encrypted Client Hello, can hide the name, but most sites don\'t use it yet.)'},
   {from:'s',name:'ServerHello',enc:false,fields:'version: TLS 1.3\ncipher suite: TLS_AES_128_GCM_SHA256\nkey_share: server\'s X25519 public value (like B)',
    does:'The server picks the algorithms and sends its half of the key exchange. Now both sides compute the same shared secret (Diffie-Hellman) and derive encryption keys. <b>Everything after this message is encrypted.</b>',
@@ -1156,13 +1170,13 @@ const HS=[
    does:'<b>The key moment.</b> The server signs the whole handshake so far with the <b>private key</b> of its certificate. The browser checks it with the public key from the certificate. This proves the server owns the certificate <i>right now</i>, for <i>this</i> connection. A copied certificate fails here.',
    eve:'Encrypted bytes.'},
   {from:'s',name:'Finished',enc:true,fields:'MAC (keyed hash) of the whole handshake',
-   does:'A checksum of the entire handshake made with the new keys. If anyone changed any earlier message (for example removed the strong algorithms from ClientHello), the two sides\' checksums won\'t match and the connection is dropped.',
+   does:'An HMAC over the transcript hash of the whole handshake, keyed with a key derived from the shared secret. If anyone changed an earlier message (for example removed the strong algorithms from ClientHello), the two sides\' transcripts differ, the MACs don\'t match and the connection is dropped.',
    eve:'Encrypted bytes.'},
   {from:'c',name:'Finished',enc:true,fields:'MAC of the whole handshake (browser side)',
-   does:'The browser has accepted the certificate and the CertificateVerify signature, and sends its own checksum. Both sides switch to the final application keys.',
+   does:'The browser has accepted the certificate and the CertificateVerify signature, and sends its own Finished MAC. Both sides derive the application traffic keys from the shared secret and the transcript.',
    eve:'Encrypted bytes.'},
   {from:'c',name:'HTTP request',enc:true,fields:'GET /account HTTP/2\ncookie: session=…\n(encrypted with AES-128-GCM)',
-   does:'Real data flows, encrypted with fast symmetric encryption. Each record carries an authentication tag, so any change on the way is detected.',
+   does:'Application data flows in records encrypted with the cipher chosen in ServerHello (here AES-128-GCM), one key per direction. Each record carries a 16-byte authentication tag, so any change on the way is detected.',
    eve:'Encrypted records. She can still see their sizes and timing.'}
 ];
 let hsI=0;
