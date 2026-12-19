@@ -37,6 +37,7 @@ th{background:#efede6;font-weight:600}
 nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px;border-right:1px solid var(--line);background:#fbfaf7;font-size:.9rem}
 nav.side .brand{font-weight:700;margin-bottom:4px}
 nav.side .sub{color:var(--muted);font-size:.8rem;margin-bottom:16px}
+nav.side .brand + .progress{margin-top:12px}
 nav.side ol{list-style:none;margin:0;padding:0;counter-reset:s}
 nav.side li a{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;text-decoration:none;color:var(--ink)}
 nav.side li a:hover{background:#efede6}
@@ -240,7 +241,6 @@ html[data-theme="dark"] [style*="background:#e5f4e8"]{background:var(--ok-soft)!
 <nav class="side">
   <div class="tutnav"><a href="../index.html">← All tutorials</a><a href="../sqli/index.html" class="here">SQL injection</a><a href="../tls/index.html">TLS</a><button class="themebtn" id="themeBtn" type="button">🌙 Night</button></div>
   <div class="brand">SQLi, step by step</div>
-  <div class="sub">Built on a real customer false positive (Dec 2026)</div>
   <div class="progress"><div id="prog"></div></div>
   <div class="progbox" id="progBox"></div>
   <ol id="toc">
