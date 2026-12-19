@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cybersecurity tutorials</title>
+<meta name="description" content="Free interactive cybersecurity lessons with hands-on games: SQL injection and TLS.">
+<style>
+:root{--bg:#f6f5f1;--paper:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e2e0d8;--accent:#3451c7;--accent-soft:#e8ecfb;--ok:#0f8a6a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:56px 24px 72px}
+.kicker{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:2.3rem;line-height:1.15;margin:8px 0 12px}
+.lead{color:var(--muted);font-size:1.08rem;max-width:640px;margin:0 0 34px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.card{display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px 22px 18px;text-decoration:none;color:inherit;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--accent);box-shadow:0 6px 22px rgba(52,81,199,.12)}
+.card .icon{font-size:1.9rem;line-height:1}
+.card h2{font-size:1.3rem;margin:10px 0 6px}
+.card p{margin:0 0 12px;color:#3a3a3f;font-size:.95rem}
+.card ul{margin:0 0 14px;padding-left:18px;font-size:.88rem;color:var(--muted)}
+.prog{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;font-size:.84rem}
+.prog .row{display:flex;justify-content:space-between;gap:10px}
+.bar{height:6px;background:#e6e4dc;border-radius:3px;overflow:hidden;margin:4px 0 8px}
+.bar div{height:100%;background:var(--ok)}
+.prog .none{color:var(--muted)}
+.go{display:inline-block;margin-top:6px;font-weight:600;color:var(--accent)}
+footer{margin-top:44px;font-size:.84rem;color:var(--muted)}
+footer button{font:inherit;font-size:.8rem;padding:4px 10px;border-radius:20px;border:1px solid #c9c6bb;background:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Hands-on lessons</div>
+  <h1>Cybersecurity tutorials</h1>
+  <p class="lead">Interactive lessons that explain how attacks and defences really work. Each one runs entirely in your browser, with labs and games you can play.</p>
+
+  <div class="cards">
+    <a class="card" href="sqli/index.html" data-key="sqli">
+      <div class="icon">💉</div>
+      <h2>SQL injection</h2>
+      <p>How SQL injection works, how to tell a real finding from a false positive, and how to fix it properly.</p>
+      <ul>
+        <li>A live SQL injection lab with missions</li>
+        <li>Protection lab: parameters vs escaping</li>
+        <li>Detective game: real SQLi or false positive?</li>
+      </ul>
+      <div class="prog"></div>
+    </a>
+    <a class="card" href="tls/index.html" data-key="tls">
+      <div class="icon">🔐</div>
+      <h2>TLS: how the padlock works</h2>
+      <p>RSA with small primes, certificates, certificate authorities and the TLS 1.3 handshake.</p>
+      <ul>
+        <li>RSA lab: build, use and crack a key</li>
+        <li>Certificate inspector: trust or reject 9 chains</li>
+        <li>Man in the middle: attack, then defend</li>
+      </ul>
+      <div class="prog"></div>
+    </a>
+  </div>
+
+  <footer>
+    <p>Your progress is saved in this browser only (local storage). Nothing is sent anywhere.
+      <button id="resetAll">Reset all progress</button></p>
+  </footer>
+</main>
+<script>
+{
+  const pct=(a,b)=>b?Math.round(a/b*100):0;
+  const read=k=>{ try{ return JSON.parse(localStorage.getItem('cybersec-tutorials:'+k))||null; }catch(e){ return null; } };
+  document.querySelectorAll('.card').forEach(card=>{
+    const d=read(card.dataset.key), s=d&&d.summary, box=card.querySelector('.prog');
+    if(!s){ box.innerHTML='<div class="none">Not started yet</div><span class="go">Start →</span>'; return; }
+    const [m,mt]=s.missions, [qr,qa,qt]=s.quiz;
+    box.innerHTML=`<div class="row"><span>Missions</span><span>${m} / ${mt}</span></div><div class="bar"><div style="width:${pct(m,mt)}%"></div></div>
+      <div class="row"><span>Quiz</span><span>${qa} / ${qt} answered, ${qr} right</span></div><div class="bar"><div style="width:${pct(qa,qt)}%"></div></div>
+      ${s.extra?`<div class="none">${s.extra}</div>`:''}<span class="go">${m===mt&&qa===qt?'Review →':'Continue →'}</span>`;
+  });
+  document.getElementById('resetAll').onclick=e=>{
+    const b=e.currentTarget;
+    if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Click again to erase'; return; }
+    try{ ['sqli','tls'].forEach(k=>localStorage.removeItem('cybersec-tutorials:'+k)); }catch(err){}
+    location.reload();
+  };
+}
+</script>
+</body>
+</html>

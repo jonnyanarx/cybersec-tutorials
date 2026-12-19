@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TLS lesson: RSA, certificates and certificate authorities</title>
+<meta name="claude:search" content="A step-by-step TLS lesson: why HTTPS exists, how RSA works with tiny prime numbers, key exchange, what is inside a certificate, how certificate authorities and the chain of trust work, and the TLS 1.3 handshake. Readers play an RSA lab, a certificate inspector game and a man-in-the-middle attack and defence game, then take a quiz. Interactive tutorial for AppSec and support engineers.">
+
+<style>
+:root{
+  --bg:#f6f5f1; --paper:#ffffff; --ink:#1f2328; --muted:#5f6670; --line:#e3e1da;
+  --accent:#3451c7; --accent-soft:#e8ecfb; --ok:#237a3b; --ok-soft:#e5f4e8;
+  --bad:#c42b5a; --bad-soft:#fbe7ee; --warn:#b35c00; --warn-soft:#fdf1e2;
+  --code-bg:#f2f1ec; --mono: ui-monospace, "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+code,kbd,pre{font-family:var(--mono);font-size:.88em}
+code{background:var(--code-bg);padding:.08em .35em;border-radius:4px}
+pre{background:var(--code-bg);padding:14px 16px;border-radius:8px;overflow-x:auto;line-height:1.5;margin:14px 0}
+pre code{background:none;padding:0}
+h1,h2,h3,h4{line-height:1.25;margin:1.6em 0 .5em}
+h1{font-size:2.1rem;margin-top:.2em}
+h2{font-size:1.6rem}
+h3{font-size:1.2rem}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.93rem;background:var(--paper)}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#efede6;font-weight:600}
+.layout{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+nav.side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px;border-right:1px solid var(--line);background:#fbfaf7;font-size:.9rem}
+nav.side .brand{font-weight:700;margin-bottom:4px}
+nav.side .sub{color:var(--muted);font-size:.8rem;margin-bottom:16px}
+nav.side ol{list-style:none;margin:0;padding:0;counter-reset:s}
+nav.side li a{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;text-decoration:none;color:var(--ink)}
+nav.side li a:hover{background:#efede6}
+nav.side li a .n{flex:0 0 22px;height:22px;border-radius:50%;background:#e6e4dc;font-size:.75rem;display:grid;place-items:center;font-weight:600}
+nav.side li a.active{background:var(--accent-soft)}
+nav.side li a.active .n{background:var(--accent);color:#fff}
+nav.side li a.seen .n{background:#cdd6f6}
+nav.side li a.gl{font-weight:600}
+.progress{height:4px;background:#e6e4dc;border-radius:3px;margin:6px 0 16px;overflow:hidden}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .2s}
+main{padding:28px 48px 120px;max-width:1180px}
+.prose{max-width:800px}
+section.step{padding-top:24px;border-top:1px solid var(--line);margin-top:40px}
+section.step:first-of-type{border-top:none;margin-top:0}
+.kicker{text-transform:uppercase;letter-spacing:.08em;font-size:.75rem;font-weight:700;color:var(--accent)}
+.kicker.gk{color:var(--bad)}
+section.step > h2{margin-top:.2em}
+.hero{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:28px 32px;margin-bottom:10px}
+.hero p.lead{font-size:1.1rem;color:var(--muted);margin:.2em 0 1em}
+.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.goals div{background:var(--bg);border-radius:10px;padding:10px 14px;font-size:.92rem}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0}
+.callout.plain{border-color:#7a6ff0;background:#efedfd}
+.callout.case{border-color:var(--warn);background:var(--warn-soft)}
+.callout.key{border-color:var(--bad);background:var(--bad-soft)}
+.callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+.callout > b:first-child{display:block;margin-bottom:2px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:14px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:1000px){.grid2,.grid3{grid-template-columns:1fr}.layout{grid-template-columns:1fr}nav.side{position:relative;height:auto}main{padding:20px}}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:16px 0}
+.flow .box{flex:1 1 140px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.88rem}
+.flow .box b{display:block}
+.flow .arrow{align-self:center;color:var(--muted);font-size:1.3rem}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.03em}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.neutral{background:#ecebe5;color:var(--muted)}
+details{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0}
+details summary{cursor:pointer;font-weight:600}
+/* SQL highlighting */
+.sql{font-family:var(--mono);font-size:.9rem;background:#1e2230;color:#e6e6e6;padding:12px 14px;border-radius:8px;white-space:pre-wrap;word-break:break-word;line-height:1.6}
+.sql .tk-kw{color:#8fb3ff;font-weight:600}
+.sql .tk-str{color:#a6e3a1}
+.sql .tk-num{color:#f9c97c}
+.sql .tk-cmt{color:#7f8596;font-style:italic}
+.sql .tk-id{color:#e6e6e6}
+.sql .tk-var{color:#f5a3d0}
+.sql .tk-op{color:#cdd0da}
+.sql .tk-bad{color:#ff6b8b;text-decoration:wavy underline}
+.sql .u{background:rgba(255,214,102,.18);border-bottom:2px solid #ffd666}
+.sql .u.code{background:rgba(255,92,138,.25);border-bottom:2px solid #ff5c8a}
+.legend{font-size:.8rem;color:var(--muted);margin-top:6px}
+.legend span{display:inline-block;margin-right:12px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+/* games */
+.game{background:var(--paper);border:2px solid #1e2230;border-radius:16px;padding:20px 22px;margin:20px 0;box-shadow:0 6px 24px rgba(30,34,48,.08)}
+.game h3{margin-top:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.controls label{font-size:.85rem;color:var(--muted)}
+select,input[type=text]{font:inherit;font-size:.92rem;padding:7px 10px;border:1px solid #c9c6bb;border-radius:8px;background:#fff}
+input[type=text].payload{font-family:var(--mono);flex:1 1 380px;min-width:240px}
+button{font:inherit;font-size:.88rem;padding:7px 14px;border-radius:8px;border:1px solid #c9c6bb;background:#fff;cursor:pointer}
+button:hover{background:#f1f0ea}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{background:#2a43ab}
+button.danger{border-color:var(--bad);color:var(--bad)}
+button.chip{font-family:var(--mono);font-size:.78rem;padding:4px 9px;border-radius:20px;background:#f4f3ee}
+button:disabled{opacity:.5;cursor:default}
+.panel{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fcfbf8}
+.panel h4{margin:0 0 8px;font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.serverCode{font-family:var(--mono);font-size:.82rem;white-space:pre-wrap;background:var(--code-bg);padding:10px;border-radius:6px;margin:0}
+.verdict{margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:600;font-size:.9rem}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.verdict.neutral{background:#ecebe5;color:var(--muted)}
+.resp{font-family:var(--mono);font-size:.8rem;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto;background:#1e2230;color:#dfe3ee;padding:10px;border-radius:6px;margin:0}
+.status{font-family:var(--mono);font-weight:700}
+.s200{color:var(--ok)} .s500{color:var(--bad)} .s400{color:var(--warn)}
+.dbt{font-size:.8rem;margin:4px 0 10px}
+.dbt th,.dbt td{padding:3px 7px}
+.dbt caption{text-align:left;font-weight:700;font-size:.82rem;padding:2px 0}
+.dbt tr.new td{background:#fff4c2}
+.dropped{color:var(--bad);font-weight:700;font-size:.85rem;margin:4px 0 10px}
+.activity{font-family:var(--mono);font-size:.78rem;max-height:160px;overflow:auto;margin:0;padding-left:18px}
+.activity li.write{color:var(--bad)} .activity li.time{color:var(--warn)} .activity li.err{color:var(--bad)}
+.missions{list-style:none;padding:0;margin:0}
+.missions li{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:7px 0;background:#fff}
+.missions li.done{background:var(--ok-soft);border-color:#b5dcbf}
+.missions .mtitle{font-weight:600;display:flex;gap:8px;align-items:center}
+.missions .check{width:20px;height:20px;border-radius:50%;border:2px solid #c9c6bb;display:inline-grid;place-items:center;font-size:.75rem;flex:0 0 20px}
+.missions li.done .check{background:var(--ok);border-color:var(--ok);color:#fff}
+.missions .mbody{font-size:.86rem;color:var(--muted);margin:3px 0 0 28px}
+.missions .explain{display:none;font-size:.86rem;margin:6px 0 0 28px;color:var(--ink)}
+.missions li.done .explain{display:block}
+.missions .mactions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;margin:7px 0 0 28px}
+.missions .tip{display:none;font-size:.86rem;margin:7px 0 0 28px;padding:8px 10px;border-left:3px solid #e0b100;background:#fff8dc;border-radius:6px;color:var(--ink)}
+.missions li.tipopen .tip{display:block}
+.score{font-weight:700}
+.wait{display:none;align-items:center;gap:10px;font-size:.88rem;color:var(--warn);margin:6px 0}
+.wait .bar{flex:1;height:6px;background:#eee;border-radius:3px;overflow:hidden}
+.wait .bar div{height:100%;width:0;background:var(--warn)}
+.hash{display:inline-block;font-family:var(--mono);font-size:.75rem;padding:1px 7px;border-radius:5px;color:#fff;font-weight:600}
+.loglist{width:100%;font-size:.82rem}
+.loglist td{font-family:var(--mono);font-size:.78rem}
+.loglist tr{cursor:pointer}
+.loglist tr:hover td{background:#f6f5ef}
+.loglist tr.sel td{background:#e8ecfb}
+.names{font-family:var(--mono);font-size:.76rem;margin:0;padding-left:20px}
+.names li.only{background:#fff1b8}
+.tokens span{display:inline-block;font-family:var(--mono);font-size:.82rem;background:#e8ecfb;color:#23378f;border-radius:5px;padding:1px 7px;margin:2px}
+.tokens span.drop{background:#eee;color:#999;text-decoration:line-through}
+.simlog{font-family:var(--mono);font-size:.78rem;background:#1e2230;color:#dfe3ee;border-radius:8px;padding:10px 12px;max-height:340px;overflow:auto;white-space:pre-wrap;margin:8px 0 0}
+.simlog .g{color:#8be29a} .simlog .r{color:#ff8fab} .simlog .y{color:#ffd27a} .simlog .d{color:#8a90a2}
+.quiz .q{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:12px 0}
+.quiz .opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.quiz .opts button{text-align:left}
+.quiz .opts button.right{background:var(--ok-soft);border-color:var(--ok)}
+.quiz .opts button.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.quiz .fb{display:none;margin-top:8px;font-size:.9rem}
+.checklist li{margin:6px 0}
+.mini{font-size:.85rem;color:var(--muted)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.three .r{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.86rem}
+.three .r h5{margin:0 0 6px;font-size:.85rem}
+.three ul{margin:0;padding-left:18px;font-family:var(--mono);font-size:.78rem}
+@media (max-width:800px){.three{grid-template-columns:1fr}}
+/* ---- TLS lesson additions ---- */
+input[type=number]{font:inherit;font-size:.92rem;padding:7px 8px;border:1px solid #c9c6bb;border-radius:8px;background:#fff;width:90px}
+input[type=range]{vertical-align:middle}
+.primes button{font-family:var(--mono);padding:3px 9px;margin:2px}
+.calc{font-family:var(--mono);font-size:.86rem;background:var(--code-bg);border-radius:8px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;line-height:1.55}
+.calc .hl{background:#fff1b8;border-radius:3px;padding:0 2px}
+.err{color:var(--bad);font-weight:600;font-size:.9rem}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.keycard{border-radius:10px;padding:10px 14px;font-family:var(--mono);font-size:.9rem}
+.keycard b{display:block;font-family:system-ui,sans-serif;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.keycard.pub{background:var(--ok-soft);border:1px solid #b5dcbf}
+.keycard.priv{background:var(--bad-soft);border:1px solid #efb7c8}
+.echips button{font-family:var(--mono);padding:3px 9px;margin:2px}
+.echips button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.sub3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+@media (max-width:1100px){.sub3{grid-template-columns:1fr}}
+.sub3 .panel textarea,.sub3 .panel input[type=text]{width:100%}
+textarea{font-family:var(--mono);font-size:.85rem;border:1px solid #c9c6bb;border-radius:8px;padding:7px 9px;width:100%;resize:vertical}
+.okline{color:var(--ok);font-weight:700}
+.badline{color:var(--bad);font-weight:700}
+/* certificate card */
+.cert{border:1px solid var(--line);border-radius:10px;background:#fff;margin:8px 0;overflow:hidden}
+.cert .ch{background:#eef1fb;padding:7px 12px;font-weight:700;font-size:.9rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cert .ch .tag{font-weight:700}
+.cert table{margin:0;font-size:.82rem;border:none}
+.cert td,.cert th{border:none;border-top:1px solid var(--line);padding:4px 12px}
+.cert td:first-child{color:var(--muted);width:130px;white-space:nowrap}
+.cert td code{font-size:.82rem}
+.annot td:nth-child(3){font-size:.84rem;color:var(--ink)}
+.chain{display:flex;flex-direction:column;align-items:center;gap:4px;margin:16px 0}
+.chain .lnk{background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:10px 16px;min-width:300px;max-width:520px;text-align:center;font-size:.9rem}
+.chain .lnk.root{border-color:#d9a400;background:#fffbea}
+.chain .lnk.int{border-color:#7a8fe0}
+.chain .lnk.leaf{border-color:var(--ok)}
+.chain .ar{color:var(--muted);font-size:.85rem}
+/* checklist results */
+.checks{list-style:none;padding:0;margin:8px 0}
+.checks li{padding:5px 8px;border-radius:6px;margin:3px 0;font-size:.88rem}
+.checks li.ok{background:var(--ok-soft)}
+.checks li.bad{background:var(--bad-soft)}
+.checks li.skip{background:#f0efe9;color:var(--muted)}
+.checks li .m{font-family:var(--mono);font-size:.8rem;color:var(--muted);display:block}
+.answers{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.answers button.right{background:var(--ok-soft);border-color:var(--ok)}
+.answers button.wrong{background:var(--bad-soft);border-color:var(--bad)}
+.info{display:flex;flex-wrap:wrap;gap:8px;font-size:.85rem;margin:6px 0}
+.info span{background:#f0efe9;border-radius:6px;padding:3px 9px}
+/* handshake */
+.hs{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+@media (max-width:1000px){.hs{grid-template-columns:1fr}}
+.hsmsgs{list-style:none;margin:0;padding:0}
+.hsmsgs li{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;gap:6px;margin:4px 0;font-size:.86rem;opacity:.35;transition:opacity .2s}
+.hsmsgs li.seen{opacity:.75}
+.hsmsgs li.cur{opacity:1}
+.hsmsgs li .bar{border-radius:8px;padding:6px 10px;border:1px solid var(--line);background:#fff;position:relative}
+.hsmsgs li.cur .bar{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.hsmsgs li .bar.enc{background:#eef7ee}
+.hsmsgs li .who{font-size:.75rem;color:var(--muted);text-align:center}
+.hsmsgs li .dir{font-weight:700;color:var(--accent)}
+/* browser mock */
+.browser{border:1px solid #c9c6bb;border-radius:10px;overflow:hidden;background:#fff;min-height:250px}
+.browser .bar{display:flex;align-items:center;gap:8px;background:#ecebe5;padding:6px 10px;font-family:var(--mono);font-size:.82rem}
+.browser .bar .url{flex:1;background:#fff;border-radius:14px;padding:3px 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.browser .bar .url s{color:var(--bad)}
+.browser .page{padding:14px 16px;font-size:.88rem}
+.browser .page.warnpage{background:#fdf0f0}
+.browser .page.warnpage h5{color:#a12424;font-size:1rem;margin:0 0 6px}
+.browser .page .fake{border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin:4px 0;background:#fafafa;font-family:var(--mono);font-size:.8rem}
+.browser .page .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.browser .page .btnrow span{border-radius:6px;padding:4px 10px;font-size:.8rem}
+.btn-safe{background:#1a73e8;color:#fff}
+.btn-unsafe{color:#a12424;text-decoration:underline}
+.attacks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:10px 0}
+.attacks button{text-align:left;padding:9px 11px;line-height:1.35}
+.attacks button b{display:block;font-size:.9rem}
+.attacks button small{color:var(--muted);font-size:.78rem}
+.attacks button.last{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin:10px 0}
+.toggles fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0;background:#fcfbf8}
+.toggles legend{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.toggles label{display:block;font-size:.88rem;margin:4px 0}
+.outcome{margin-top:8px;padding:8px 12px;border-radius:8px;font-weight:700;font-size:.92rem}
+.outcome.stolen{background:var(--bad-soft);color:var(--bad)}
+.outcome.blocked{background:var(--ok-soft);color:var(--ok)}
+.outcome.detected{background:var(--warn-soft);color:var(--warn)}
+.outcome.nothing{background:#ecebe5;color:var(--muted)}
+.score-t td,.score-t th{font-size:.84rem}
+.dh{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:900px){.dh{grid-template-columns:1fr}}
+.dh .panel{text-align:center}
+.dh .big{font-family:var(--mono);font-size:1.3rem;font-weight:700}
+.hashout{font-family:var(--mono);font-size:.8rem;word-break:break-all;background:#1e2230;color:#dfe3ee;border-radius:6px;padding:8px 10px;margin:6px 0}
+.hashout .d{color:#ffd27a}
+
+/* tutorial switcher + saved progress */
+.tutnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tutnav a{font-size:.8rem;text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:3px 10px;background:#fff;color:var(--ink)}
+.tutnav a:hover{background:#efede6}
+.tutnav a.here{background:var(--accent);border-color:var(--accent);color:#fff}
+.progbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:0 0 14px;font-size:.8rem;line-height:1.5}
+.progbox b{display:block;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:2px}
+.progbox .pbar{height:5px;background:#e6e4dc;border-radius:3px;overflow:hidden;margin:3px 0 5px}
+.progbox .pbar div{height:100%;background:var(--ok)}
+.progbox button{margin-top:6px}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="side">
+  <div class="tutnav"><a href="../index.html">← All tutorials</a><a href="../sqli/index.html">SQL injection</a><a href="../tls/index.html" class="here">TLS</a></div>
+  <div class="brand">TLS, step by step</div>
+  <div class="sub">RSA, certificates and certificate authorities</div>
+  <div class="progress"><div id="prog"></div></div>
+  <div class="progbox" id="progBox"></div>
+  <ol id="toc">
+    <li><a href="#s1"><span class="n">1</span>Why TLS exists</a></li>
+    <li><a href="#s2"><span class="n">2</span>The building blocks</a></li>
+    <li><a href="#s3"><span class="n">3</span>How RSA works</a></li>
+    <li><a href="#s4" class="gl"><span class="n">4</span>Game 1: RSA lab</a></li>
+    <li><a href="#s5"><span class="n">5</span>Agreeing on a key</a></li>
+    <li><a href="#s6"><span class="n">6</span>What's in a certificate</a></li>
+    <li><a href="#s7"><span class="n">7</span>Certificate authorities</a></li>
+    <li><a href="#s8"><span class="n">8</span>The TLS 1.3 handshake</a></li>
+    <li><a href="#s9" class="gl"><span class="n">9</span>Game 2: Certificate inspector</a></li>
+    <li><a href="#s10" class="gl"><span class="n">10</span>Game 3: Man in the middle</a></li>
+    <li><a href="#s11"><span class="n">11</span>Real world: inspection and errors</a></li>
+    <li><a href="#s12"><span class="n">12</span>Quiz</a></li>
+    <li><a href="#s13"><span class="n">13</span>Glossary</a></li>
+  </ol>
+</nav>
+
+<main>
+<div class="hero prose" style="max-width:none">
+  <div class="kicker">Lesson</div>
+  <h1>TLS: how the padlock actually works</h1>
+  <p class="lead">What happens between "https://" and the padlock icon. We start with the math behind RSA using primes small enough to do by hand, then build up to certificates, certificate authorities and the TLS 1.3 handshake. At the end you attack a café Wi-Fi as a man in the middle, then defend against yourself.</p>
+  <div class="goals">
+    <div><b>1.</b> Explain what TLS protects, and what it doesn't</div>
+    <div><b>2.</b> Do RSA encryption and signatures by hand with small primes</div>
+    <div><b>3.</b> Read a certificate and follow a chain of trust to a root CA</div>
+    <div><b>4.</b> Recognise interception attacks, the defences, and the errors support sees</div>
+  </div>
+  <p class="mini" style="margin-top:14px">Everything interactive runs inside this page. Keys, certificates, the café and the bank are simulations with deliberately tiny numbers: perfect for learning, useless for real security.</p>
+</div>
+
+<!-- ============================ STEP 1 ============================ -->
+<section class="step prose" id="s1">
+  <div class="kicker">Step 1</div>
+  <h2>Why TLS exists</h2>
+  <p>When your browser talks to a website, the data passes through many machines you don't control: the café's Wi-Fi router, your internet provider, routers between countries, maybe a company proxy. With plain <code>http://</code>, every one of them can <b>read</b> the traffic (passwords, cookies, card numbers) and even <b>change</b> it (inject a fake login form, swap a download).</p>
+  <p>Plain HTTP is like sending a <b>postcard</b>: anyone who handles it can read it or rewrite it. TLS (Transport Layer Security; its old name is SSL) turns the postcard into a <b>sealed, signed envelope</b>, delivered only after checking the recipient's ID.</p>
+  <table>
+    <tr><th>TLS goal</th><th>Plain meaning</th><th>Without it, an attacker could…</th></tr>
+    <tr><td><b>Confidentiality</b></td><td>Only the two ends can read the data.</td><td>Read your password on café Wi-Fi.</td></tr>
+    <tr><td><b>Integrity</b></td><td>Any change on the way is detected.</td><td>Insert malware into a download, or change an amount.</td></tr>
+    <tr><td><b>Authentication</b></td><td>You are really talking to <code>bank.example</code>, not someone pretending.</td><td>Run a fake <code>bank.example</code> and collect logins.</td></tr>
+  </table>
+  <p>HTTPS is simply HTTP sent inside a TLS connection. The same TLS protects APIs, email between servers, database connections, and a scanner talking to the site it tests.</p>
+  <div class="callout case"><b>What TLS does <i>not</i> hide</b>An eavesdropper still sees <b>who</b> talks to <b>whom</b> (IP addresses), <b>when</b>, and <b>how much</b>. Usually they also see the site name, because the browser sends it in plain text at the start (the SNI field, more in Step 8). TLS protects the content, not the fact that you visited.</div>
+  <div class="callout key"><b>The hard part is authentication</b>Encrypting is easy if you already share a secret with the server. You don't: you've never met the server, and anyone on the Wi-Fi can pretend to be it. Most of this lesson is about how a browser decides "this really is the bank" with no prior contact. The answer is certificates.</div>
+</section>
+
+<!-- ============================ STEP 2 ============================ -->
+<section class="step prose" id="s2">
+  <div class="kicker">Step 2</div>
+  <h2>The building blocks</h2>
+  <p>TLS combines four tools. Each solves one problem and has one weakness the next tool covers.</p>
+
+  <h3>1. Symmetric encryption: one shared key</h3>
+  <p>The same key locks and unlocks, like a house key you copy for a friend. Algorithms: <b>AES</b> and <b>ChaCha20</b>. It's very fast, so it encrypts all the actual web traffic.</p>
+  <p><b>Weakness:</b> both sides need the same key first. Sending the key over the network in the clear defeats the point. That's the <b>key distribution problem</b>.</p>
+
+  <h3>2. Asymmetric (public-key) cryptography: a key pair</h3>
+  <p>Each side has two mathematically linked keys. The <b>public key</b> can be given to anyone. The <b>private key</b> never leaves its owner. Algorithms: <b>RSA</b>, and elliptic-curve ones (ECDSA, Ed25519, X25519).</p>
+  <ul>
+    <li><b>Encryption:</b> anyone can lock a message with your public key; only your private key unlocks it. Like a padlock you hand out open: anyone can snap it shut, only you have the key.</li>
+    <li><b>Signatures:</b> you "stamp" data with your private key; anyone can check the stamp with your public key. Like a wax seal only you can make.</li>
+  </ul>
+  <p><b>Weakness:</b> it's slow, roughly a thousand times slower than AES. So TLS uses it only at the start, to agree on a symmetric key and to prove identity.</p>
+
+  <h3>3. Hash functions: a fingerprint of data</h3>
+  <p>A hash turns any input into a short, fixed-size fingerprint (SHA-256 gives 256 bits). It's one-way (you can't go back from fingerprint to data), and the smallest change in the input gives a completely different fingerprint. Try it, changing one letter:</p>
+  <div class="card">
+    <div class="controls"><input type="text" id="hIn" value="hello" style="flex:1 1 200px" aria-label="Text to hash"></div>
+    <div class="hashout" id="hOut">…</div>
+    <div class="controls"><input type="text" id="hIn2" value="hellp" style="flex:1 1 200px" aria-label="Second text to hash"></div>
+    <div class="hashout" id="hOut2">…</div>
+    <div class="mini" id="hNote">SHA-256, computed by your browser. Yellow characters differ between the two fingerprints.</div>
+  </div>
+
+  <h3>4. Digital signatures: hash + private key</h3>
+  <p>To sign a document you hash it, then transform the hash with your private key. The result is the signature. To verify, anyone undoes the transform with your public key and compares the result with their own hash of the document. If even one byte changed, the hashes won't match.</p>
+  <div class="flow">
+    <div class="box"><b>Document</b>"Pay Bob 10"</div><div class="arrow">→</div>
+    <div class="box"><b>Hash</b>fingerprint of the document</div><div class="arrow">→</div>
+    <div class="box"><b>Private key</b>transforms the hash</div><div class="arrow">→</div>
+    <div class="box"><b>Signature</b>attached to the document</div>
+  </div>
+  <table>
+    <tr><th>Tool</th><th>Solves</th><th>Used in TLS for</th></tr>
+    <tr><td>Symmetric (AES-GCM, ChaCha20)</td><td>Fast encryption</td><td>All the actual traffic after the handshake</td></tr>
+    <tr><td>Key exchange (ECDHE)</td><td>Agreeing a shared key over a public network</td><td>Making the session keys (Step 5)</td></tr>
+    <tr><td>Signatures (RSA, ECDSA)</td><td>Proving who created something</td><td>Certificates, and the server proving it owns its certificate (Steps 6–8)</td></tr>
+    <tr><td>Hashes (SHA-256)</td><td>Detecting any change</td><td>Inside signatures and integrity checks</td></tr>
+  </table>
+</section>
+
+<!-- ============================ STEP 3 ============================ -->
+<section class="step prose" id="s3">
+  <div class="kicker">Step 3</div>
+  <h2>How RSA works, with numbers you can check by hand</h2>
+  <p>RSA (Rivest, Shamir, Adleman, 1977) is the classic public-key algorithm. Its math fits on one page. You only need one idea first.</p>
+
+  <h3>Clock arithmetic: "mod"</h3>
+  <p><code>a mod n</code> means "the remainder when you divide a by n". It's arithmetic on a clock face with n hours: on a 12-hour clock, 9 o'clock plus 5 hours is 2 o'clock, because <code>14 mod 12 = 2</code>.</p>
+  <div class="calc">17 mod 5 = 2      (17 = 3×5 + 2)
+343 mod 55 = 13   (343 = 6×55 + 13)
+81 mod 40 = 1     (81 = 2×40 + 1)</div>
+  <p>Numbers "wrap around", so after a few multiplications you can't easily tell what the starting number was. That's what makes reversing RSA hard without the secret.</p>
+
+  <h3>The recipe, with p = 5 and q = 11</h3>
+  <table>
+    <tr><th>Step</th><th>Rule</th><th>Our numbers</th></tr>
+    <tr><td>1. Pick two primes</td><td>p and q, kept secret</td><td>p = 5, q = 11</td></tr>
+    <tr><td>2. Multiply them</td><td>n = p × q (public)</td><td>n = 55</td></tr>
+    <tr><td>3. Compute φ(n)</td><td>φ = (p−1) × (q−1) (secret)</td><td>φ = 4 × 10 = 40</td></tr>
+    <tr><td>4. Pick e</td><td>1 &lt; e &lt; φ, sharing no factor with φ</td><td>e = 3 (40 isn't divisible by 3)</td></tr>
+    <tr><td>5. Find d</td><td>e × d leaves remainder 1 when divided by φ</td><td>d = 27, because 3 × 27 = 81 = 2 × 40 + 1</td></tr>
+    <tr><td>Public key</td><td>(e, n): give it to everyone</td><td>(3, 55)</td></tr>
+    <tr><td>Private key</td><td>(d, n): never share it</td><td>(27, 55)</td></tr>
+  </table>
+
+  <h3>Encrypt and decrypt</h3>
+  <p>A message is turned into a number <b>m</b> smaller than n. Then:</p>
+  <div class="calc">Encrypt (anyone, with the public key):   c = m<sup>e</sup> mod n
+Decrypt (only the owner, private key):   m = c<sup>d</sup> mod n
+
+m = 7  →  c = 7³ mod 55 = 343 mod 55 = <span class="hl">13</span>
+c = 13 →  m = 13²⁷ mod 55 = <span class="hl">7</span>   (the original comes back)</div>
+  <p>Why it comes back: <code>(m<sup>e</sup>)<sup>d</sup> = m<sup>e×d</sup></code>, and e × d is "a multiple of φ, plus 1". A theorem by Euler says that raising to a multiple of φ is like multiplying by 1 on this clock, so only <code>m<sup>1</sup></code> is left.</p>
+
+  <h3>Sign and verify: the same math, reversed</h3>
+  <div class="calc">Sign (only the owner):      s = hash<sup>d</sup> mod n
+Verify (anyone):            s<sup>e</sup> mod n  must equal  hash of the received message</div>
+  <p>Only the private key can produce an <code>s</code> that the public key turns back into the right hash. So a valid signature proves the owner of the private key signed exactly this message.</p>
+
+  <h3>Why it's secure (with big numbers)</h3>
+  <p>An attacker knows n and e. To compute d they need φ, which needs p and q, which means <b>factoring n</b>. For n = 55 that takes a second (5 × 11). Real RSA uses primes about 300 digits long, so n has about 617 digits (2048 bits). No known method can factor that in any useful time. The record is RSA-250, an 829-bit number, factored in 2020 using about 2,700 years of computer time.</p>
+  <div class="callout case"><b>What real RSA adds</b>
+  <ul style="margin:4px 0 0">
+    <li><b>Huge primes</b> (2048-bit n or more) and the standard <code>e = 65537</code>.</li>
+    <li><b>Padding</b> (OAEP for encryption, PSS or PKCS#1 v1.5 for signatures). The bare "textbook" version in this lab has weaknesses: the same message always gives the same ciphertext.</li>
+    <li>RSA never encrypts the web page itself. It's far too slow. In TLS 1.3 it's used only for <b>signatures</b>; the session key comes from a key exchange (Step 5).</li>
+  </ul></div>
+</section>
+
+<!-- ============================ STEP 4: GAME 1 ============================ -->
+<section class="step" id="s4">
+  <div class="prose">
+  <div class="kicker gk">Step 4 · Game 1</div>
+  <h2>The RSA lab</h2>
+  <p>Build your own key pair from two small primes, then encrypt, decrypt, sign, and finally break someone else's key. Every number is shown, so you can check it on paper.</p>
+  <p class="mini">Stuck? Each mission has a <b>Hint</b> button and a <b>Show me the answer</b> button.</p>
+  </div>
+
+  <div class="game" id="rsa">
+    <h3>🔐 RSA lab <span class="score" id="rsaScore" style="float:right;font-size:.9rem;color:var(--muted)"></span></h3>
+    <div class="grid2">
+      <div>
+        <div class="panel"><h4>A · Pick two different primes</h4>
+          <div class="controls">
+            <label>p <input type="number" id="rP" min="2" max="97" placeholder="e.g. 5"></label>
+            <label>q <input type="number" id="rQ" min="2" max="97" placeholder="e.g. 11"></label>
+            <button class="primary" id="rUse">Make keys</button>
+          </div>
+          <div class="primes mini" id="rPrimes"></div>
+          <div id="rPQout"></div>
+        </div>
+        <div class="panel" style="margin-top:10px"><h4>B · Pick e</h4><div id="rEout" class="mini">Make keys first.</div></div>
+      </div>
+      <div>
+        <div class="panel"><h4>C · Find d</h4><div id="rDout" class="mini">Waiting for p, q and e.</div></div>
+        <div class="keys" id="rKeys"></div>
+      </div>
+    </div>
+
+    <div class="sub3">
+      <div class="panel"><h4>Encrypt and decrypt</h4>
+        <label class="mini">Message type <select id="rMode"><option value="num">A number</option><option value="text">Text (A=1 … Z=26, space=27)</option></select></label>
+        <input type="text" id="rMsg" value="7" aria-label="Message to encrypt" style="margin:6px 0">
+        <button class="primary" id="rEnc">Encrypt with the public key</button>
+        <div id="rEncOut"></div>
+        <label class="mini" for="rCipher" style="display:block;margin-top:8px">Ciphertext (numbers, separated by commas)</label>
+        <input type="text" id="rCipher" style="margin:4px 0">
+        <button id="rDec">Decrypt with the private key</button>
+        <div id="rDecOut"></div>
+      </div>
+      <div class="panel"><h4>Sign and verify</h4>
+        <label class="mini" for="sMsg">Message to sign</label>
+        <input type="text" id="sMsg" value="PAY BOB 10" style="margin:4px 0">
+        <button class="primary" id="sSign">Sign with the private key</button>
+        <div id="sSignOut"></div>
+        <div style="border-top:1px dashed var(--line);margin:10px 0;padding-top:8px" class="mini">What the receiver gets:</div>
+        <label class="mini" for="sRecv">Received message</label>
+        <input type="text" id="sRecv" style="margin:4px 0">
+        <label class="mini" for="sSig">Received signature</label>
+        <input type="text" id="sSig" style="margin:4px 0">
+        <button id="sVerify">Verify with the public key</button>
+        <div id="sVerOut"></div>
+      </div>
+      <div class="panel"><h4>Crack Bob's key</h4>
+        <p class="mini" style="margin-top:0">Bob published his public key: <b>n = 391, e = 3</b>. You intercepted this ciphertext:</p>
+        <div class="calc" id="cCt" style="margin-top:0"></div>
+        <p class="mini">Find the two primes whose product is 391.</p>
+        <div class="controls">
+          <label>p <input type="number" id="cP" min="2"></label>
+          <label>q <input type="number" id="cQ" min="2"></label>
+        </div>
+        <div class="controls"><button class="primary" id="cTry">Try these factors</button><button id="cAuto">Let the computer search</button></div>
+        <div id="cOut"></div>
+      </div>
+    </div>
+
+    <h4 style="margin:18px 0 6px">Missions</h4>
+    <ul class="missions" id="rsaMissions"></ul>
+  </div>
+
+  <div class="prose">
+    <div class="callout plain"><b>What the lab shows</b>Everything rests on one fact: going from n to p and q is easy for 391 but impossible for a 617-digit n. The public key is safe to publish only because factoring is hard.</div>
+  </div>
+</section>
+
+<!-- ============================ STEP 5 ============================ -->
+<section class="step" id="s5">
+  <div class="prose">
+  <div class="kicker">Step 5</div>
+  <h2>Agreeing on a key in public: key exchange</h2>
+  <p>The browser and server need a shared symmetric key for AES. Old TLS (1.2 and earlier) often did this with RSA: the browser invented a key, encrypted it with the server's RSA public key, and sent it. It worked, but with a nasty flaw: anyone who recorded the traffic and <b>later</b> stole the server's private key could decrypt years of old sessions.</p>
+  <p>TLS 1.3 only allows <b>Diffie-Hellman</b> key exchange (in practice its elliptic-curve version, ECDHE). Each side picks a fresh random secret for <b>every connection</b>, they swap "mixed" public values, and both arrive at the same shared secret. The secret itself never travels over the network.</p>
+  <div class="callout plain"><b>Analogy: mixing paint</b>Everyone knows the base colour (yellow). Alice adds her secret colour and sends the mix; Bob does the same. Each adds their own secret to the other's mix, so both end up with yellow + Alice's + Bob's. An eavesdropper sees both mixes but can't "un-mix" paint to get the secrets.</div>
+  <p>Here is the same idea with real numbers. Move the sliders:</p>
+  </div>
+
+  <div class="game" id="dhGame">
+    <h3>🎨 Diffie-Hellman with small numbers</h3>
+    <p class="mini" style="margin-top:0">Public for everyone: prime <b>p = 23</b> and base <b>g = 5</b>.</p>
+    <div class="dh">
+      <div class="panel"><h4>Browser (Alice)</h4>
+        <label class="mini">secret a = <b id="dhAv"></b><br><input type="range" id="dhA" min="2" max="21" value="6" aria-label="Alice's secret"></label>
+        <div class="calc" id="dhAcalc"></div>
+      </div>
+      <div class="panel"><h4>Eavesdropper (Eve)</h4>
+        <div class="calc" id="dhEve"></div>
+      </div>
+      <div class="panel"><h4>Server (Bob)</h4>
+        <label class="mini">secret b = <b id="dhBv"></b><br><input type="range" id="dhB" min="2" max="21" value="15" aria-label="Bob's secret"></label>
+        <div class="calc" id="dhBcalc"></div>
+      </div>
+    </div>
+    <div class="verdict ok" id="dhVerdict"></div>
+  </div>
+
+  <div class="prose">
+    <p>Eve would have to find the secret exponent from <code>g<sup>a</sup> mod p</code>, the "discrete logarithm" problem. With p = 23 she just tries every value. With the 255-bit elliptic curve X25519 used in real TLS, nobody knows a way to do it.</p>
+    <div class="callout ok"><b>Forward secrecy</b>The secrets a and b are thrown away when the connection ends. Stealing the server's private key later doesn't help decrypt recorded traffic, because that key was only used to <b>sign</b>, never to protect the session key. TLS 1.3 always has forward secrecy.</div>
+    <div class="callout key"><b>But who is Bob?</b>Diffie-Hellman gives a shared secret with <b>whoever</b> answered. If Mallory sits in the middle, she can do one exchange with Alice and another with Bob, and relay everything. Key exchange alone can't detect that. The server has to <b>prove its identity</b>: it signs the handshake with the private key that belongs to its certificate. That's the next three steps.</div>
+    <p class="mini">Note: browsers are now adding a post-quantum part to this step (a hybrid called X25519MLKEM768), because a large quantum computer could break both RSA and today's elliptic curves.</p>
+  </div>
+</section>
+
+<!-- ============================ STEP 6 ============================ -->
+<section class="step prose" id="s6">
+  <div class="kicker">Step 6</div>
+  <h2>What's inside a certificate</h2>
+  <p>A certificate is a small document that says: <b>"this public key belongs to <code>shop.example</code>"</b>, signed by someone the browser already trusts. Without that signature, Mallory could make her own key and claim to be anyone. Certificates use a format called <b>X.509</b>. Here is a typical one, field by field:</p>
+  <table class="annot">
+    <tr><th>Field</th><th>Example</th><th>What it means</th></tr>
+    <tr><td>Subject</td><td><code>CN=shop.example</code></td><td>Who the certificate is for. "CN" (Common Name) is legacy: browsers ignore it for matching.</td></tr>
+    <tr><td><b>Subject Alternative Names (SAN)</b></td><td><code>DNS:shop.example, DNS:www.shop.example</code></td><td>The host names the certificate is valid for. <b>This is what the browser checks</b> against the address bar. <code>*.shop.example</code> covers exactly one extra label: <code>api.shop.example</code>, but not <code>shop.example</code> or <code>a.b.shop.example</code>.</td></tr>
+    <tr><td>Issuer</td><td><code>CN=Example Issuing CA R1, O=Example Trust</code></td><td>Who signed this certificate: the CA.</td></tr>
+    <tr><td>Validity</td><td><code>2026-10-01 → 2027-04-19</code></td><td>Not valid before or after these dates. Expired certificates are rejected like fake ones.</td></tr>
+    <tr><td>Public key</td><td><code>RSA 2048 bit, e = 65537</code></td><td>The server's public key. Its private key stays on the server.</td></tr>
+    <tr><td>Serial number</td><td><code>04:9f:2a:…</code></td><td>Unique per CA; used in revocation lists.</td></tr>
+    <tr><td>Key usage / Extended key usage</td><td><code>Digital Signature</code> / <code>TLS Web Server Authentication</code></td><td>What the key may be used for. A server certificate can't act as a CA.</td></tr>
+    <tr><td>Basic constraints</td><td><code>CA:FALSE</code></td><td>"I am not a CA": this certificate can't sign other certificates.</td></tr>
+    <tr><td>Authority info / CRL points</td><td><code>http://r1.example-trust.test/…</code></td><td>Where to download the issuer's certificate and the revocation list.</td></tr>
+    <tr><td>SCTs (Certificate Transparency)</td><td>2–3 log receipts</td><td>Proof the certificate was published in public logs (Step 7).</td></tr>
+    <tr><td><b>Signature</b></td><td><code>sha256WithRSAEncryption: 5c:1e:…</code></td><td>The issuer's signature over <b>all the fields above</b>. Change one character, and the signature no longer verifies.</td></tr>
+  </table>
+  <p>On disk, certificates are usually stored as <b>PEM</b>: the binary data in Base64 between header lines. A <code>.pem</code> or <code>.crt</code> file often holds several certificates in a row (the "chain").</p>
+<pre><code>-----BEGIN CERTIFICATE-----
+MIIFazCCBFOgAwIBAgISBJ8qXm…(about 1,800 more characters)…
+-----END CERTIFICATE-----</code></pre>
+  <div class="callout key"><b>The certificate is public. The private key is the secret.</b>Anyone can download <code>shop.example</code>'s certificate: the server sends it to every visitor. Copying it is useless without the matching private key, because during the handshake the server must <b>sign</b> something fresh with that key (Step 8). You'll test exactly this in Game 3.</div>
+  <p>To look at a real one, click the padlock in your browser and open the certificate viewer, or run:</p>
+<pre><code>openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null \
+  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName</code></pre>
+</section>
+
+<!-- ============================ STEP 7 ============================ -->
+<section class="step prose" id="s7">
+  <div class="kicker">Step 7</div>
+  <h2>Certificate authorities and the chain of trust</h2>
+  <p>A <b>certificate authority (CA)</b> is an organisation whose job is to check that you control a domain, then sign a certificate saying so. Browsers and operating systems ship with a <b>trust store</b>: a list of about 100–150 root CA certificates they trust. Everything else is trusted only if it leads back to one of them.</p>
+
+  <div class="chain">
+    <div class="lnk root"><b>Root CA</b> "Example Root CA X1"<br><span class="mini">Signs itself. Lives in your browser/OS trust store. Its key is kept offline in a vault.</span></div>
+    <div class="ar">↓ signs</div>
+    <div class="lnk int"><b>Intermediate CA</b> "Example Issuing CA R1"<br><span class="mini">Does the daily signing. If it's compromised, the root can revoke it.</span></div>
+    <div class="ar">↓ signs</div>
+    <div class="lnk leaf"><b>Leaf (server) certificate</b> "shop.example"<br><span class="mini">Sent by the server, together with the intermediate.</span></div>
+  </div>
+
+  <h3>What the client checks, in order</h3>
+  <ol>
+    <li><b>Build the chain:</b> leaf → its issuer → … → a root in the trust store. The server must send the intermediates; the root is already on the client.</li>
+    <li><b>Check every signature</b> in the chain with the issuer's public key.</li>
+    <li><b>Check the dates</b> of every certificate against the current time.</li>
+    <li><b>Check the host name</b>: the address you typed must match a SAN entry on the leaf.</li>
+    <li><b>Check usage and constraints</b>: only CA certificates may sign others; the leaf must be for server authentication.</li>
+    <li><b>Check revocation</b> if possible (CRL lists or OCSP; browsers each have their own approach).</li>
+    <li>For public certificates, browsers like Chrome and Safari also require <b>Certificate Transparency</b> proofs (SCTs).</li>
+  </ol>
+  <p>Then, in the handshake, the server must prove it owns the leaf's private key. Only if all of that passes do you get the padlock.</p>
+
+  <h3>How a CA decides you own the domain</h3>
+  <table>
+    <tr><th>Type</th><th>What the CA checks</th><th>Notes</th></tr>
+    <tr><td><b>DV</b> (Domain Validation)</td><td>Only that you control the domain</td><td>Automated through the ACME protocol (Let's Encrypt and others). Most certificates on the web are DV.</td></tr>
+    <tr><td><b>OV</b> (Organisation Validation)</td><td>Domain plus that the organisation exists</td><td>Name appears in the certificate details.</td></tr>
+    <tr><td><b>EV</b> (Extended Validation)</td><td>Stricter legal checks</td><td>Browsers no longer show it differently, so it brings little extra protection.</td></tr>
+  </table>
+  <p>With ACME the CA gives you a random token and checks you can publish it:</p>
+  <ul>
+    <li><b>HTTP-01:</b> put the token at <code>http://shop.example/.well-known/acme-challenge/&lt;token&gt;</code>.</li>
+    <li><b>DNS-01:</b> put it in a TXT record at <code>_acme-challenge.shop.example</code> (needed for wildcard certificates).</li>
+  </ul>
+
+  <h3>When something goes wrong</h3>
+  <ul>
+    <li><b>Revocation:</b> if a private key leaks, the CA revokes the certificate and lists its serial number in a CRL (or answers "revoked" over OCSP). Checking is patchy in practice, which is one reason certificate lifetimes are getting shorter.</li>
+    <li><b>Lifetimes:</b> the industry (CA/Browser Forum) is cutting the maximum lifetime of public certificates step by step: 398 days until March 2026, 200 days from March 2026, 100 days from March 2027 and 47 days from March 2029. Let's Encrypt certificates last 90 days. Automation (ACME) is becoming mandatory, not optional.</li>
+    <li><b>Certificate Transparency (CT):</b> every public certificate must be published in append-only public logs. A CA can still mis-issue a certificate for your domain, but it can't do it secretly. You can search the logs at crt.sh and set up alerts.</li>
+    <li><b>CAA DNS records:</b> a record like <code>shop.example. CAA 0 issue "letsencrypt.org"</code> tells all other CAs they must refuse to issue certificates for your domain.</li>
+  </ul>
+  <div class="callout case"><b>Why the system is only as strong as its weakest CA</b>Any trusted root can issue a certificate for <b>any</b> domain. In 2011 the Dutch CA DigiNotar was hacked and fraudulent certificates for google.com were used to spy on users in Iran. DigiNotar was removed from every trust store and went bankrupt. CT logs and CAA records exist largely because of incidents like this.</div>
+  <div class="callout plain"><b>Private CAs</b>Companies can run their own CA for internal systems, or install their own root on company laptops to inspect traffic (Step 11). Those roots are trusted only on machines where someone added them, not by the rest of the world.</div>
+</section>
+
+<!-- ============================ STEP 8 ============================ -->
+<section class="step" id="s8">
+  <div class="prose">
+  <div class="kicker">Step 8</div>
+  <h2>The TLS 1.3 handshake, message by message</h2>
+  <p>Now all the pieces come together. TLS 1.3 needs one round trip before encrypted data flows. Step through it; switch on the eavesdropper's view to see what Mallory on the Wi-Fi can read.</p>
+  </div>
+  <div class="game" id="hsGame">
+    <h3>🤝 Handshake step-through</h3>
+    <div class="controls">
+      <button id="hsPrev">← Back</button><button class="primary" id="hsNext">Next →</button><button id="hsReset">Restart</button>
+      <label><input type="checkbox" id="hsEve"> Show what an eavesdropper sees</label>
+    </div>
+    <div class="hs">
+      <div>
+        <div style="display:grid;grid-template-columns:70px 1fr 70px;font-size:.78rem;font-weight:700;color:var(--muted);text-align:center"><span>Browser</span><span></span><span>Server</span></div>
+        <ol class="hsmsgs" id="hsList"></ol>
+      </div>
+      <div class="panel" id="hsInfo"></div>
+    </div>
+  </div>
+  <div class="prose">
+    <div class="callout plain"><b>The two proofs in one sentence</b>The <b>certificate chain</b> proves "a trusted CA says this public key belongs to shop.example", and <b>CertificateVerify</b> proves "whoever is answering right now has the matching private key". Mallory can copy the first, but can't fake the second.</div>
+    <p class="mini">TLS 1.2 differences: two round trips, the certificate is sent unencrypted, and older versions allow RSA key transport without forward secrecy. TLS 1.0 and 1.1 are deprecated and disabled in modern browsers.</p>
+  </div>
+</section>
+
+<!-- ============================ STEP 9: GAME 2 ============================ -->
+<section class="step" id="s9">
+  <div class="prose">
+  <div class="kicker gk">Step 9 · Game 2</div>
+  <h2>Certificate inspector: trust it or reject it?</h2>
+  <p>You are the TLS client of a command-line tool (it behaves like <code>curl</code> or Node.js). For each connection, look at the certificates the server sent, your trust store and the revocation list, then decide. Each certificate has at most one problem.</p>
+  <p class="mini">The signatures are real toy-RSA signatures, like the ones in Game 1: the issuer signed a hash of the certificate's fields with its private key. After you answer, you'll see every check the client did, including the signature math.</p>
+  </div>
+  <div class="game" id="insp">
+    <h3>🔎 Certificate inspector <span class="score" id="inspScore" style="float:right;font-size:.9rem;color:var(--muted)"></span></h3>
+    <div class="info" id="inspInfo"></div>
+    <div class="grid2">
+      <div><div class="panel"><h4>Certificates the server sent</h4><div id="inspChain"></div></div></div>
+      <div>
+        <div class="panel"><h4>Your trust store (root CAs)</h4><div id="inspStore"></div></div>
+        <div class="panel" style="margin-top:10px"><h4>Revocation list from Example Issuing CA R1</h4><div id="inspCrl"></div></div>
+      </div>
+    </div>
+    <div class="answers" id="inspAnswers"></div>
+    <div id="inspResult"></div>
+    <div class="controls"><button class="primary" id="inspNext" style="display:none">Next certificate →</button></div>
+  </div>
+  <div class="prose">
+    <div class="callout case"><b>Browser vs command-line tools</b>When a server forgets to send its intermediate certificate, browsers often still work: they may have it cached, or download it from the address in the certificate. <code>curl</code>, Node.js, Java and Python don't, so they fail with "unable to get local issuer certificate". "It works in my browser" doesn't prove the server's chain is correct.</div>
+  </div>
+</section>
+
+<!-- ============================ STEP 10: GAME 3 ============================ -->
+<section class="step" id="s10">
+  <div class="prose">
+  <div class="kicker gk">Step 10 · Game 3</div>
+  <h2>Man in the middle at the café</h2>
+  <p>Mallory runs the café's Wi-Fi hotspot, so every packet Vic sends passes through her laptop. Vic is about to sign in to <code>bank.example</code>. First play Mallory and try to steal the password. Then play the bank's security team and close every gap.</p>
+  <p class="mini">Change the conditions on the left and the bank's defences on the right, then launch an attack. The missions start as attacker and finish as defender.</p>
+  </div>
+  <div class="game" id="mitm">
+    <h3>☕ Man in the middle <span class="score" id="mitmScore" style="float:right;font-size:.9rem;color:var(--muted)"></span></h3>
+    <div class="toggles">
+      <fieldset><legend>The victim (Vic)</legend>
+        <label><input type="checkbox" id="mHttp"> Vic opens an <code>http://</code> link, not <code>https://</code></label>
+        <label><input type="checkbox" id="mClick"> Vic clicks "Proceed anyway" on warnings</label>
+        <label>Vic uses <select id="mClient"><option value="browser">a web browser</option><option value="app">the bank's mobile app (pins the bank's key)</option></select></label>
+      </fieldset>
+      <fieldset><legend>The bank's defences</legend>
+        <label><input type="checkbox" id="mHsts"> HSTS header (Vic has visited before)</label>
+        <label><input type="checkbox" id="mPreload"> Domain is on the browsers' HSTS preload list</label>
+        <label><input type="checkbox" id="mCaa"> CAA record: only "Example Trust" may issue</label>
+        <label><input type="checkbox" id="mCt"> Bank monitors Certificate Transparency logs</label>
+      </fieldset>
+    </div>
+    <h4 style="margin:12px 0 4px">Mallory's attacks</h4>
+    <div class="attacks" id="mAttacks"></div>
+    <div class="grid2">
+      <div class="panel"><h4>Vic's screen</h4><div id="mScreen"></div></div>
+      <div>
+        <div class="panel"><h4>What Mallory captured</h4><pre class="resp" id="mCap">(no attack yet)</pre></div>
+        <div class="panel" style="margin-top:10px"><h4>What happened</h4><div id="mWhy" class="mini">Launch an attack to see what happens.</div></div>
+      </div>
+    </div>
+    <div class="outcome nothing" id="mOutcome">No attack yet.</div>
+    <h4 style="margin:18px 0 4px">Stress test: run every attack</h4>
+    <p class="mini" style="margin:0 0 6px">Runs all attacks against the bank's current defences, for the worst kind of victim: one who follows <code>http://</code> links and clicks through every warning. Shows the browser and the mobile app side by side.</p>
+    <button id="mRunAll" class="primary">Run every attack</button>
+    <div id="mTable"></div>
+    <h4 style="margin:18px 0 6px">Missions</h4>
+    <ul class="missions" id="mitmMissions"></ul>
+  </div>
+  <div class="prose">
+    <div class="callout plain"><b>What the game shows</b>Copying a certificate never works, because the private key stays on the real server. Attacks succeed in only three ways: avoid TLS entirely (stripping), get the victim to ignore a warning, or get a certificate the victim's device trusts. HSTS closes the first two; CAA, CT monitoring and pinning shrink the third. A rogue root on the device needs device security: no website setting can fix a compromised laptop.</div>
+  </div>
+</section>
+
+<!-- ============================ STEP 11 ============================ -->
+<section class="step prose" id="s11">
+  <div class="kicker">Step 11</div>
+  <h2>Real world: TLS inspection and the errors support sees</h2>
+  <h3>Corporate TLS inspection: a man in the middle on purpose</h3>
+  <p>Many companies route all traffic through a security proxy such as Zscaler, Netskope or Palo Alto. To scan HTTPS for malware and data leaks, the proxy does exactly what Mallory did with a rogue root (attack 7 in Game 3), but with permission:</p>
+  <ol>
+    <li>IT installs the company's own root CA on every managed laptop.</li>
+    <li>When you open <code>https://shop.example</code>, the proxy connects to the real site itself and checks its certificate.</li>
+    <li>It then creates a fresh certificate for <code>shop.example</code> on the fly, signed by the company root, and shows that to your browser.</li>
+    <li>Your browser trusts the company root, so you see a normal padlock. The certificate viewer shows the issuer is the company's CA, not the site's real CA.</li>
+  </ol>
+  <p>The browser is fine because IT added the root to the <b>operating system's</b> trust store. But many tools carry <b>their own</b> trust store and don't know the company root: Node.js, Python's <code>requests</code>, Java, Docker containers, some CLIs. Inside the corporate network they fail, while the browser works. Mobile apps with certificate pinning also fail.</p>
+  <div class="callout case"><b>Support pattern</b>"The scan/agent/CLI fails with a certificate error, but the site opens fine in the browser, and only from the customer's office network." Check the issuer of the certificate the tool actually receives. If it's a security proxy's CA, the fix is to give the tool the company's root certificate, or to exempt the target host from inspection. It isn't a problem with the target site.</div>
+
+  <h3>Reading the error message</h3>
+  <table>
+    <tr><th>Meaning</th><th>Browser (Chrome)</th><th>curl / OpenSSL</th><th>Node.js</th></tr>
+    <tr><td>Chain leads to a root not in the store (e.g. corporate proxy root)</td><td><code>NET::ERR_CERT_AUTHORITY_INVALID</code></td><td>self-signed certificate in certificate chain</td><td><code>SELF_SIGNED_CERT_IN_CHAIN</code></td></tr>
+    <tr><td>Missing intermediate, or issuer unknown</td><td>often works anyway</td><td>unable to get local issuer certificate</td><td><code>UNABLE_TO_GET_ISSUER_CERT_LOCALLY</code> / <code>UNABLE_TO_VERIFY_LEAF_SIGNATURE</code></td></tr>
+    <tr><td>Self-signed server certificate</td><td><code>NET::ERR_CERT_AUTHORITY_INVALID</code></td><td>self-signed certificate</td><td><code>DEPTH_ZERO_SELF_SIGNED_CERT</code></td></tr>
+    <tr><td>Expired, or clock wrong</td><td><code>NET::ERR_CERT_DATE_INVALID</code></td><td>certificate has expired</td><td><code>CERT_HAS_EXPIRED</code></td></tr>
+    <tr><td>Host name not in SAN</td><td><code>NET::ERR_CERT_COMMON_NAME_INVALID</code></td><td>no alternative certificate subject name matches</td><td><code>ERR_TLS_CERT_ALTNAME_INVALID</code></td></tr>
+    <tr><td>Revoked</td><td><code>NET::ERR_CERT_REVOKED</code></td><td>certificate revoked</td><td><code>CERT_REVOKED</code></td></tr>
+  </table>
+  <p>Java says <code>PKIX path building failed: unable to find valid certification path</code>; Python says <code>CERTIFICATE_VERIFY_FAILED</code> with one of the OpenSSL reasons above.</p>
+
+  <h3>Commands to see what's really happening</h3>
+<pre><code># Which certificates does the server send, and who issued them?
+openssl s_client -connect shop.example:443 -servername shop.example -showcerts &lt;/dev/null
+
+# Just the key facts of the leaf certificate
+openssl s_client -connect shop.example:443 -servername shop.example &lt;/dev/null 2&gt;/dev/null \
+  | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+
+# Verbose handshake, as curl sees it
+curl -v https://shop.example/ -o /dev/null</code></pre>
+  <p>Run them from the <b>same machine and network</b> as the failing tool: behind a proxy, the issuer line tells you immediately whether you're seeing the real site or the inspection proxy.</p>
+
+  <h3>Fixing it properly</h3>
+  <ul>
+    <li><b>Missing intermediate:</b> fixed on the server: configure the full chain (e.g. <code>fullchain.pem</code> in nginx's <code>ssl_certificate</code>).</li>
+    <li><b>Corporate root:</b> add it to the tool's trust store. Node.js: <code>NODE_EXTRA_CA_CERTS=/path/corp-root.pem</code>. curl: <code>--cacert</code>. Python requests: <code>REQUESTS_CA_BUNDLE</code> (pointing at a bundle that includes the normal roots too). Java: import it into the truststore with <code>keytool -importcert</code>.</li>
+    <li><b>Expired:</b> renew, and automate renewal. With 47-day lifetimes coming, manual renewal won't scale.</li>
+  </ul>
+  <div class="callout key"><b>Never "fix" it by turning verification off</b><code>curl -k</code>, <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code>, <code>verify=False</code> make the error go away by accepting <b>any</b> certificate, including Mallory's. That's CWE-295 (Improper Certificate Validation). Use it only for a one-off test on a network you trust, never as the solution.</div>
+</section>
+
+<!-- ============================ STEP 12 ============================ -->
+<section class="step prose quiz" id="s12">
+  <div class="kicker">Step 12</div>
+  <h2>Quiz</h2>
+  <p>Pick an answer; you'll see why it's right or wrong. <span id="quizScore" class="score"></span></p>
+  <div id="quiz"></div>
+</section>
+
+<!-- ============================ STEP 13 ============================ -->
+<section class="step prose" id="s13">
+  <div class="kicker">Step 13</div>
+  <h2>Glossary</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>TLS / SSL</td><td>Transport Layer Security, the protocol behind HTTPS. SSL is its obsolete predecessor; the name stuck ("SSL certificate").</td></tr>
+    <tr><td>Symmetric encryption</td><td>One shared key locks and unlocks (AES, ChaCha20). Fast; used for the actual data.</td></tr>
+    <tr><td>Asymmetric / public-key crypto</td><td>A key pair: public key for everyone, private key kept secret (RSA, ECDSA).</td></tr>
+    <tr><td>RSA</td><td>Public-key algorithm based on the difficulty of factoring n = p × q.</td></tr>
+    <tr><td>φ(n) (phi)</td><td>(p−1)(q−1) in RSA. Needed to compute the private exponent d.</td></tr>
+    <tr><td>mod</td><td>The remainder after division. "Clock arithmetic".</td></tr>
+    <tr><td>Hash (SHA-256)</td><td>One-way fingerprint of data. Any change gives a completely different hash.</td></tr>
+    <tr><td>Digital signature</td><td>A hash transformed with a private key; verifiable by anyone with the public key.</td></tr>
+    <tr><td>Diffie-Hellman / ECDHE</td><td>Key exchange: two sides agree a shared secret over a public channel without sending it.</td></tr>
+    <tr><td>Forward secrecy</td><td>Stealing a server's long-term key later can't decrypt recorded sessions. Always on in TLS 1.3.</td></tr>
+    <tr><td>Certificate (X.509)</td><td>Document binding a public key to names (SAN), signed by a CA.</td></tr>
+    <tr><td>SAN</td><td>Subject Alternative Name: the host names a certificate is valid for.</td></tr>
+    <tr><td>CA</td><td>Certificate authority: checks domain control and signs certificates.</td></tr>
+    <tr><td>Root / intermediate / leaf</td><td>The chain: root (in trust store) signs intermediate, which signs the server's leaf certificate.</td></tr>
+    <tr><td>Trust store</td><td>The list of root CAs a browser, OS or tool trusts.</td></tr>
+    <tr><td>ACME</td><td>Protocol for automatic certificate issuance and renewal (HTTP-01, DNS-01 challenges).</td></tr>
+    <tr><td>CRL / OCSP</td><td>Ways to publish or ask whether a certificate is revoked.</td></tr>
+    <tr><td>Certificate Transparency (CT)</td><td>Public append-only logs of every publicly trusted certificate; SCTs prove logging.</td></tr>
+    <tr><td>CAA record</td><td>DNS record listing which CAs may issue for a domain.</td></tr>
+    <tr><td>SNI</td><td>Server Name Indication: the host name sent in the clear in ClientHello so the server picks the right certificate.</td></tr>
+    <tr><td>CertificateVerify</td><td>Handshake message where the server signs the handshake with its private key, proving it owns the certificate.</td></tr>
+    <tr><td>HSTS</td><td>Header telling the browser "HTTPS only for this site, and no clicking through certificate errors". Preload puts it in the browser itself.</td></tr>
+    <tr><td>SSL stripping</td><td>Keeping the victim on plain HTTP while the attacker talks HTTPS to the real site.</td></tr>
+    <tr><td>Certificate pinning</td><td>An app accepts only a specific key or certificate for a host, not anything a CA signed.</td></tr>
+    <tr><td>TLS inspection</td><td>A proxy decrypts and re-encrypts traffic using its own root CA installed on managed devices.</td></tr>
+    <tr><td>PEM</td><td>Text format for certificates and keys: Base64 between <code>-----BEGIN …-----</code> lines.</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+
+<script>
+{
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gcd=(a,b)=>{while(b){[a,b]=[b,a%b];}return a;};
+const isPrime=n=>{if(!Number.isInteger(n)||n<2)return false;for(let i=2;i*i<=n;i++)if(n%i===0)return false;return true;};
+const smallestFactor=n=>{for(let i=2;i*i<=n;i++)if(n%i===0)return i;return n;};
+function modPow(b,e,m){let r=1n,B=BigInt(b)%BigInt(m),E=BigInt(e);const M=BigInt(m);if(M===1n)return 0;while(E>0n){if(E&1n)r=r*B%M;B=B*B%M;E>>=1n;}return Number(r);}
+function modInv(e,phi){let a=e,b=phi,x0=1,x1=0;while(b){const q=Math.floor(a/b);[a,b]=[b,a-q*b];[x0,x1]=[x1,x0-q*x1];}return a===1?((x0%phi)+phi)%phi:null;}
+function toyHash(t,n){let h=7;for(const ch of String(t)){h=(h*31+ch.charCodeAt(0))%1000003;}return h%n;}
+
+/* =====================================================================
+   Saved progress: kept in this browser (localStorage), read by the landing page
+   ===================================================================== */
+const PROG_KEY='cybersec-tutorials:tls';
+const PROG_MISSIONS=[['rsaMissions',5],['mitmMissions',8]];
+const Prog={
+  d:(()=>{ try{ return JSON.parse(localStorage.getItem(PROG_KEY))||{}; }catch(e){ return {}; } })(),
+  get(k,def){ return Object.prototype.hasOwnProperty.call(this.d,k)? this.d[k] : def; },
+  set(k,v){ this.d[k]=v; this.d.summary=progSummary(); this.d.updated=Date.now(); try{ localStorage.setItem(PROG_KEY,JSON.stringify(this.d)); }catch(e){} renderProgBox(); }
+};
+function progExtra(){ const t=inspTally(); return t.done?`Inspector: ${t.right} of ${t.done} right (${CASES.length} in total)`:''; }
+function progSummary(){
+  const m=PROG_MISSIONS.reduce((n,[k])=>n+Prog.get('m:'+k,[]).length,0), mt=PROG_MISSIONS.reduce((n,[,t])=>n+t,0);
+  const q=Prog.get('quiz',{}), qk=Object.keys(q), qr=qk.filter(i=>QUIZ[i]&&QUIZ[i].a===q[i]).length;
+  return {missions:[m,mt], quiz:[qr,qk.length,QUIZ.length], extra:progExtra()};
+}
+function renderProgBox(){
+  const box=document.getElementById('progBox'); if(!box) return;
+  const s=progSummary(), pct=(a,b)=>b?Math.round(a/b*100):0;
+  box.innerHTML=`<b>Your progress</b>
+    <div>Missions: ${s.missions[0]} / ${s.missions[1]}</div><div class="pbar"><div style="width:${pct(s.missions[0],s.missions[1])}%"></div></div>
+    <div>Quiz: ${s.quiz[1]} / ${s.quiz[2]} answered, ${s.quiz[0]} right</div><div class="pbar"><div style="width:${pct(s.quiz[1],s.quiz[2])}%"></div></div>
+    ${s.extra?`<div>${s.extra}</div>`:''}
+    <button class="chip" id="progReset">Reset progress</button><div class="mini">Saved in this browser only.</div>`;
+  document.getElementById('progReset').onclick=e=>{ const b=e.currentTarget; if(b.dataset.armed){ try{ localStorage.removeItem(PROG_KEY); }catch(err){} location.reload(); } else { b.dataset.armed='1'; b.textContent='Click again to erase'; } };
+}
+
+/* Mission board, same behaviour as in the SQLi lesson */
+function missionBoard(listId,scoreId,missions){
+  const done=new Set(Prog.get('m:'+listId,[]).filter(id=>missions.some(m=>m.id===id))), open=new Set();
+  function render(){
+    $(listId).innerHTML=missions.map((m,i)=>`<li class="${done.has(m.id)?'done':''} ${open.has(m.id)?'tipopen':''}">
+      <div class="mtitle"><span class="check">${done.has(m.id)?'✓':i+1}</span>${m.title}</div>
+      <div class="mbody">${m.body}</div>
+      <div class="mactions"><button class="chip" data-tip="${m.id}" aria-expanded="${open.has(m.id)}">💡 ${open.has(m.id)?'Hide hint':'Hint'}</button><button class="chip" data-show="${m.id}">Show me the answer</button></div>
+      <div class="tip">${m.tip}</div><div class="explain">✅ ${m.explain}</div></li>`).join('');
+    $(scoreId).textContent=`${done.size} / ${missions.length} missions`;
+    $(listId).querySelectorAll('[data-tip]').forEach(b=>b.onclick=()=>{const id=b.dataset.tip;open.has(id)?open.delete(id):open.add(id);render();});
+    $(listId).querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>missions.find(m=>m.id===b.dataset.show).show());
+  }
+  render();
+  return {complete(id){if(!done.has(id)&&missions.some(m=>m.id===id)){done.add(id);Prog.set('m:'+listId,[...done]);render();}}, has:id=>done.has(id)};
+}
+
+/* =====================================================================
+   Step 2: SHA-256 widget
+   ===================================================================== */
+/* Plain-JavaScript SHA-256, so the widget works on any page (crypto.subtle needs https) */
+function sha256js(str){
+  const bytes=[...new TextEncoder().encode(str)], H=[], Kc=[];
+  const frac=x=>((x-Math.floor(x))*4294967296)|0;
+  for(let n=2,c=0;c<64;n++){ let p=true; for(let i=2;i*i<=n;i++) if(n%i===0){p=false;break;} if(p){ if(c<8) H[c]=frac(Math.pow(n,1/2)); Kc[c]=frac(Math.pow(n,1/3)); c++; } }
+  const l=bytes.length*8; bytes.push(0x80); while(bytes.length%64!==56) bytes.push(0);
+  for(let i=7;i>=0;i--) bytes.push(i>=4?0:(l>>>(i*8))&255);
+  const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
+  for(let o=0;o<bytes.length;o+=64){
+    const w=new Array(64);
+    for(let i=0;i<16;i++) w[i]=(bytes[o+4*i]<<24)|(bytes[o+4*i+1]<<16)|(bytes[o+4*i+2]<<8)|bytes[o+4*i+3];
+    for(let i=16;i<64;i++){ const s0=rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>>3), s1=rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>>10); w[i]=(w[i-16]+s0+w[i-7]+s1)|0; }
+    let [a,b,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){
+      const S1=rotr(e,6)^rotr(e,11)^rotr(e,25), ch=(e&f)^(~e&g), t1=(h+S1+ch+Kc[i]+w[i])|0;
+      const S0=rotr(a,2)^rotr(a,13)^rotr(a,22), mj=(a&b)^(a&c)^(b&c), t2=(S0+mj)|0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+    }
+    [a,b,c,d,e,f,g,h].forEach((v,i)=>{ H[i]=(H[i]+v)|0; });
+  }
+  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+async function sha256hex(t){ return sha256js(t); }
+async function updHash(){
+  try{
+    const [a,b]=await Promise.all([sha256hex($('hIn').value),sha256hex($('hIn2').value)]);
+    const mark=(x,y)=>[...x].map((c,i)=>c===y[i]?c:`<span class="d">${c}</span>`).join('');
+    $('hOut').innerHTML=mark(a,b); $('hOut2').innerHTML=mark(b,a);
+    const diff=[...a].filter((c,i)=>c!==b[i]).length;
+    $('hNote').textContent=`SHA-256, computed by your browser. ${diff} of 64 hex characters differ (yellow).`;
+  }catch(e){ $('hOut').textContent='Could not compute the hash in this browser.'; $('hOut2').textContent=''; }
+}
+$('hIn').oninput=$('hIn2').oninput=updHash; updHash();
+
+/* =====================================================================
+   Game 1: RSA lab
+   ===================================================================== */
+const SMALL_PRIMES=[3,5,7,11,13,17,19,23,29,31,37,41,43,47];
+$('rPrimes').innerHTML='Small primes to try: '+SMALL_PRIMES.map(p=>`<button data-p="${p}">${p}</button>`).join('');
+$('rPrimes').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(!$('rP').value||$('rQ').value){ $('rP').value=b.dataset.p; $('rQ').value=''; } else { $('rQ').value=b.dataset.p; }
+});
+let K=null, lastPlain=null, lastSigned=null;
+
+function makeKeys(){
+  K=null; lastPlain=null; lastSigned=null;
+  ['rKeys','rEncOut','rDecOut','sSignOut','sVerOut'].forEach(id=>$(id).innerHTML='');
+  $('rDout').innerHTML='Waiting for e.';
+  const p=+$('rP').value, q=+$('rQ').value, errs=[];
+  [['p',p],['q',q]].forEach(([nm,v])=>{
+    if(!v) errs.push(`Enter ${nm}.`);
+    else if(!isPrime(v)){ const f=smallestFactor(v); errs.push(`${nm} = ${v} is not prime${v>1?` (${v} = ${f} × ${v/f})`:''}. RSA needs primes: with a non-prime, φ = (p−1)(q−1) is the wrong number and decryption gives garbage.`); }
+  });
+  if(!errs.length&&p===q) errs.push('p and q must be different. If p = q, then n = p², and anyone can take the square root of n.');
+  if(!errs.length&&p*q>10000) errs.push('Keep it small for this lab: p × q should be under 10,000 so every step stays readable.');
+  if(errs.length){ $('rPQout').innerHTML=`<div class="err">${errs.join('<br>')}</div>`; $('rEout').innerHTML='Fix p and q first.'; return; }
+  const n=p*q, phi=(p-1)*(q-1);
+  $('rPQout').innerHTML=`<div class="calc">n = p × q = ${p} × ${q} = <span class="hl">${n}</span>   (public)\nφ = (p−1)(q−1) = ${p-1} × ${q-1} = <span class="hl">${phi}</span>   (secret)</div>`;
+  const es=[]; for(let e=2;e<phi;e++) if(gcd(e,phi)===1) es.push(e);
+  if(!es.length){ $('rEout').innerHTML='<div class="err">φ is too small: no valid e exists. Pick bigger primes.</div>'; return; }
+  K={p,q,n,phi};
+  const shown=es.slice(0,24);
+  $('rEout').innerHTML=`<div>e must share no factor with φ = ${phi}. Valid choices (click one):</div><div class="echips">${shown.map(e=>`<button data-e="${e}">${e}</button>`).join('')}${es.length>24?' …':''}</div>`;
+  $('rEout').querySelectorAll('button').forEach(b=>b.onclick=()=>pickE(+b.dataset.e));
+  pickE(es.includes(3)?3:es[0]);
+}
+function pickE(e){
+  if(!K) return;
+  K.e=e; K.d=modInv(e,K.phi); lastPlain=null; lastSigned=null;
+  ['rEncOut','rDecOut','sSignOut','sVerOut'].forEach(id=>$(id).innerHTML='');
+  $('rEout').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.e===e));
+  const lines=[]; const d=K.d;
+  for(let t=1;t<=d;t++){
+    if(t<=5||t>d-2){ const pr=e*t; lines.push(`d = ${t}: ${e} × ${t} = ${pr} → mod ${K.phi} = ${pr%K.phi}${t===d?'   ✓ remainder 1':''}`); }
+    else if(t===6) lines.push('   … keep trying …');
+  }
+  const k=(e*d-1)/K.phi;
+  $('rDout').innerHTML=`<div>Find d so that e × d leaves remainder 1 when divided by φ:</div><div class="calc">${lines.join('\n')}</div><div>So <b>d = ${d}</b>. Check: ${e} × ${d} = ${e*d} = ${k} × ${K.phi} + 1 ✓</div>${d===e?'<p class="mini">Here d equals e. With tiny numbers that happens; real keys never look like this.</p>':''}`;
+  $('rKeys').innerHTML=`<div class="keycard pub"><b>Public key (share it)</b>(e, n) = (${e}, ${K.n})</div><div class="keycard priv"><b>Private key (keep it)</b>(d, n) = (${d}, ${K.n})</div>`;
+  rsaBoard.complete('keygen');
+}
+$('rUse').onclick=makeKeys;
+$('rP').addEventListener('keydown',e=>{if(e.key==='Enter')makeKeys();});
+$('rQ').addEventListener('keydown',e=>{if(e.key==='Enter')makeKeys();});
+
+const encText=t=>[...t.toUpperCase()].map(ch=>ch===' '?27:(ch>='A'&&ch<='Z'?ch.charCodeAt(0)-64:null));
+const decNum=x=>x===27?' ':(x>=1&&x<=26?String.fromCharCode(64+x):'?');
+function powSteps(m,e,n){
+  const lines=[]; let v=m%n; lines.push(`${m}^1 = ${v}`);
+  for(let k=2;k<=e;k++){
+    const prod=v*m, nv=prod%n;
+    if(e<=10||k<=4||k>e-2) lines.push(`${m}^${k}: ${v} × ${m} = ${prod} → mod ${n} = ${nv}`);
+    else if(k===5) lines.push('   … same step repeated …');
+    v=nv;
+  }
+  return lines.join('\n')+`\n\nComputers use a shortcut ("square and multiply"), so even huge exponents take only a few thousand steps.`;
+}
+function needKeys(outId){ if(K&&K.d) return true; $(outId).innerHTML='<div class="err">Make a key pair first (A, B, C above).</div>'; return false; }
+$('rEnc').onclick=()=>{
+  if(!needKeys('rEncOut')) return;
+  const mode=$('rMode').value, raw=$('rMsg').value.trim(); let ms;
+  if(mode==='num'){
+    const m=Number(raw);
+    if(!Number.isInteger(m)||m<0||m>=K.n){ $('rEncOut').innerHTML=`<div class="err">Enter a whole number from 0 to ${K.n-1}. The message must be smaller than n.</div>`; return; }
+    ms=[m];
+  } else {
+    ms=encText(raw);
+    if(!raw||ms.some(x=>x===null)){ $('rEncOut').innerHTML='<div class="err">Use only letters A–Z and spaces.</div>'; return; }
+    if(K.n<=27){ $('rEncOut').innerHTML='<div class="err">For text, n must be bigger than 27. Try p = 5 and q = 7 (n = 35) or larger.</div>'; return; }
+  }
+  const cs=ms.map(m=>modPow(m,K.e,K.n));
+  const rows=ms.map((m,i)=>mode==='text'?`${decNum(m)==' '?'␣':decNum(m)} → m = ${m} → c = ${m}^${K.e} mod ${K.n} = ${cs[i]}`:`m = ${m} → c = ${m}^${K.e} mod ${K.n} = ${cs[i]}`);
+  const repeated=mode==='text'&&new Set(ms).size<ms.length;
+  $('rEncOut').innerHTML=`<div class="calc">${rows.slice(0,12).join('\n')}${rows.length>12?'\n…':''}</div>
+    <details><summary>How ${ms[0]}^${K.e} mod ${K.n} is worked out</summary><div class="calc">${powSteps(ms[0],K.e,K.n)}</div></details>
+    ${repeated?'<p class="mini">Notice: the same letter always gives the same number. That\'s a weakness of textbook RSA; real RSA adds random padding.</p>':''}`;
+  $('rCipher').value=cs.join(', '); $('rDecOut').innerHTML=''; lastPlain={ms:ms.slice(),mode};
+};
+$('rDec').onclick=()=>{
+  if(!needKeys('rDecOut')) return;
+  const parts=$('rCipher').value.split(',').map(s=>s.trim()).filter(Boolean), cs=parts.map(Number);
+  if(!cs.length||cs.some(c=>!Number.isInteger(c)||c<0||c>=K.n)){ $('rDecOut').innerHTML=`<div class="err">Enter numbers from 0 to ${K.n-1}, separated by commas.</div>`; return; }
+  const ms=cs.map(c=>modPow(c,K.d,K.n));
+  const mode=$('rMode').value;
+  const rows=cs.map((c,i)=>`c = ${c} → m = ${c}^${K.d} mod ${K.n} = ${ms[i]}${mode==='text'?` → ${decNum(ms[i])===' '?'␣':decNum(ms[i])}`:''}`);
+  const back=lastPlain&&lastPlain.ms.length===ms.length&&lastPlain.ms.every((m,i)=>m===ms[i]);
+  $('rDecOut').innerHTML=`<div class="calc">${rows.slice(0,12).join('\n')}${rows.length>12?'\n…':''}</div>
+    <details><summary>How ${cs[0]}^${K.d} mod ${K.n} is worked out</summary><div class="calc">${powSteps(cs[0],K.d,K.n)}</div></details>
+    ${mode==='text'?`<div>Message: <b>${esc(ms.map(decNum).join(''))}</b></div>`:''}
+    ${back?'<div class="okline">✓ The original message came back.</div>':''}`;
+  if(back) rsaBoard.complete('roundtrip');
+};
+$('sSign').onclick=()=>{
+  if(!needKeys('sSignOut')) return;
+  const msg=$('sMsg').value, h=toyHash(msg,K.n), s=modPow(h,K.d,K.n);
+  $('sSignOut').innerHTML=`<div class="calc">hash("${esc(msg)}") mod ${K.n} = ${h}\ns = hash^d mod n = ${h}^${K.d} mod ${K.n} = <span class="hl">${s}</span></div><p class="mini">This toy hash fits under n. Real signatures use SHA-256.</p>`;
+  $('sRecv').value=msg; $('sSig').value=s; $('sVerOut').innerHTML=''; lastSigned={msg,s,n:K.n};
+};
+$('sVerify').onclick=()=>{
+  if(!needKeys('sVerOut')) return;
+  const recv=$('sRecv').value, s=Number($('sSig').value.trim());
+  if(!Number.isInteger(s)||s<0||s>=K.n){ $('sVerOut').innerHTML=`<div class="err">The signature must be a number from 0 to ${K.n-1}.</div>`; return; }
+  const v=modPow(s,K.e,K.n), h=toyHash(recv,K.n), ok=v===h;
+  const changed=lastSigned&&recv!==lastSigned.msg;
+  $('sVerOut').innerHTML=`<div class="calc">s^e mod n = ${s}^${K.e} mod ${K.n} = ${v}\nhash("${esc(recv)}") mod ${K.n} = ${h}</div>
+    <div class="${ok?'okline':'badline'}">${ok?'✓ Valid: the message is exactly what the key owner signed.':'✗ Invalid: the message or the signature was changed.'}</div>
+    ${ok&&changed?'<p class="mini">Collision! With such a tiny n, two different messages can share a hash. Real SHA-256 makes this practically impossible. Try changing a different character.</p>':''}`;
+  if(ok&&lastSigned&&!changed&&s===lastSigned.s) rsaBoard.complete('sign');
+  if(!ok&&changed&&s===lastSigned.s) rsaBoard.complete('tamper');
+};
+
+/* Crack Bob's key */
+const BOB={p:17,q:23,n:391,e:3,msg:'MEET AT DAWN'};
+const BOB_CT=encText(BOB.msg).map(m=>modPow(m,BOB.e,BOB.n));
+$('cCt').textContent=BOB_CT.join(', ');
+$('cTry').onclick=()=>{
+  const p=+$('cP').value, q=+$('cQ').value;
+  if(!p||!q){ $('cOut').innerHTML='<div class="err">Enter both factors.</div>'; return; }
+  if(p*q!==BOB.n){ $('cOut').innerHTML=`<div class="err">${p} × ${q} = ${p*q}, not 391. Keep trying.</div>`; return; }
+  const phi=(p-1)*(q-1), d=modInv(BOB.e,phi), ms=BOB_CT.map(c=>modPow(c,d,BOB.n));
+  $('cOut').innerHTML=`<div class="calc">φ = (${p}−1)(${q}−1) = ${phi}\nd = e⁻¹ mod φ = ${d}   (${BOB.e} × ${d} = ${BOB.e*d} = ${(BOB.e*d-1)/phi} × ${phi} + 1)\nDecrypt each number: m = c^${d} mod 391</div><div>Bob's secret: <b>${esc(ms.map(decNum).join(''))}</b></div><p class="mini">You now hold Bob's private key and can also sign messages as Bob.</p>`;
+  rsaBoard.complete('crack');
+};
+$('cAuto').onclick=()=>{
+  const lines=[]; let found=0;
+  for(const pr of [2,3,5,7,11,13,17,19]){
+    const ok=BOB.n%pr===0; lines.push(`391 ÷ ${pr} = ${ok?BOB.n/pr+'   ✓ divides evenly':(BOB.n/pr).toFixed(2)}`);
+    if(ok){ found=pr; break; }
+  }
+  $('cP').value=found; $('cQ').value=BOB.n/found;
+  $('cOut').innerHTML=`<div class="calc">${lines.join('\n')}</div><p class="mini">Found after ${lines.length} tries: p = ${found}, q = ${BOB.n/found}. Press "Try these factors". For a 617-digit n, trying divisors this way would take more tries than there are atoms in the universe.</p>`;
+};
+
+function ensureKeys(){ if(!K||!K.d){ $('rP').value=5; $('rQ').value=11; makeKeys(); } }
+const rsaBoard=missionBoard('rsaMissions','rsaScore',[
+  {id:'keygen',title:'Build a key pair from two small primes',body:'Pick two different primes for p and q, press "Make keys", and choose e. The lab finds d, showing each try.',
+   tip:'Use the "Small primes to try" buttons: the first click fills p, the second fills q. Different small primes such as 5 and 11 work well. Try a non-prime like 9 to see what goes wrong.',
+   explain:'You now have a public key (e, n) you could publish, and a private key (d, n) to keep. Anyone who learns p or q can recompute φ and then d.',
+   show:()=>{ $('rP').value=5; $('rQ').value=11; makeKeys(); }},
+  {id:'roundtrip',title:'Encrypt a message, then decrypt it back',body:'Encrypt a number smaller than n, or a short word, with the public key. Then decrypt the ciphertext with the private key.',
+   tip:'Type a number smaller than n and press Encrypt; the ciphertext box fills itself. Then press Decrypt. For text, n must be bigger than 27 (for example p = 5, q = 7).',
+   explain:'c = m^e mod n scrambled the message, and c^d mod n brought it back. Only the private exponent d undoes e.',
+   show:()=>{ ensureKeys(); $('rMode').value='num'; $('rMsg').value=String(Math.min(7,K.n-1)); $('rEnc').click(); $('rDec').click(); }},
+  {id:'sign',title:'Sign a message and verify the signature',body:'Sign a message with the private key, then verify it as the receiver would, with the public key.',
+   tip:'Press "Sign with the private key", then "Verify with the public key". The received message and signature are filled in for you.',
+   explain:'s^e mod n gave back exactly the hash of the message, and only the holder of d could have produced s. This is what a CA does when it signs a certificate.',
+   show:()=>{ ensureKeys(); $('sSign').click(); $('sVerify').click(); }},
+  {id:'tamper',title:'Change a signed message and verify again',body:'After signing, change one character of the received message (for example 10 → 90), keep the signature, and verify.',
+   tip:'Sign first. Then edit only the "Received message" box and press Verify.',
+   explain:'The hash of the changed message no longer matches what the signature decodes to, so verification fails. Changing a certificate\'s host name after it was signed breaks its signature in the same way (Game 2).',
+   show:()=>{ ensureKeys(); $('sSign').click(); const m=$('sMsg').value; const cands=[]; for(let i=0;i<10;i++) cands.push(m.replace(/\d/,String(i))); ['!','?','X','Z','.'].forEach(c=>cands.push(m+c));
+     const t=cands.find(c=>c!==m&&toyHash(c,K.n)!==toyHash(m,K.n))||m+'!'; $('sRecv').value=t; $('sVerify').click(); }},
+  {id:'crack',title:"Crack Bob's key and read his secret",body:"Bob's public key is n = 391, e = 3. Find p and q, and the lab computes his private key and decrypts the message.",
+   tip:'391 is the product of two primes, both under 30. Divide 391 by small primes until one divides evenly, or press "Let the computer search".',
+   explain:'With p and q you get φ = 16 × 22 = 352 and d = 235, Bob\'s private key. For 391 that took 7 tries. For a real 2048-bit key, nobody can do it.',
+   show:()=>{ $('cP').value=17; $('cQ').value=23; $('cTry').click(); }}
+]);
+
+/* =====================================================================
+   Step 5: Diffie-Hellman widget
+   ===================================================================== */
+function dh(){
+  const p=23,g=5,a=+$('dhA').value,b=+$('dhB').value;
+  const A=modPow(g,a,p),B=modPow(g,b,p),sA=modPow(B,a,p),sB=modPow(A,b,p);
+  $('dhAv').textContent=a; $('dhBv').textContent=b;
+  $('dhAcalc').innerHTML=`sends A = 5^${a} mod 23\n        = <span class="hl">${A}</span>\n\nreceives B = ${B}\nsecret = B^a mod 23\n       = ${B}^${a} mod 23 = <b>${sA}</b>`;
+  $('dhBcalc').innerHTML=`sends B = 5^${b} mod 23\n        = <span class="hl">${B}</span>\n\nreceives A = ${A}\nsecret = A^b mod 23\n       = ${A}^${b} mod 23 = <b>${sB}</b>`;
+  let x=1; while(modPow(g,x,p)!==A&&x<22) x++;
+  $('dhEve').innerHTML=`sees p = 23, g = 5\nsees A = ${A} and B = ${B}\nthe secret itself: never sent\n\nto find a she tries\n5^1, 5^2, … mod 23\n→ a = ${x} after ${x} tries\n(easy here; hopeless\nwith real 255-bit curves)`;
+  $('dhVerdict').textContent=`Both sides computed the same secret: ${sA} = ${sB}. It never crossed the network.`;
+}
+$('dhA').oninput=$('dhB').oninput=dh; dh();
+
+/* =====================================================================
+   Step 8: handshake step-through
+   ===================================================================== */
+const HS=[
+  {from:'c',name:'ClientHello',enc:false,fields:'versions: TLS 1.3\ncipher suites: TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256, …\nkey_share: X25519 public value (like A in Step 5)\nserver_name (SNI): shop.example\nrandom: 32 random bytes',
+   does:'The browser says hello: which TLS versions and algorithms it supports, its half of the key exchange, and which site it wants (SNI), so a server hosting many sites can pick the right certificate.',
+   eve:'Everything, in plain text, including the site name <code>shop.example</code>. The key share is public anyway. (A newer extension, Encrypted Client Hello, can hide the name, but most sites don\'t use it yet.)'},
+  {from:'s',name:'ServerHello',enc:false,fields:'version: TLS 1.3\ncipher suite: TLS_AES_128_GCM_SHA256\nkey_share: server\'s X25519 public value (like B)',
+   does:'The server picks the algorithms and sends its half of the key exchange. Now both sides compute the same shared secret (Diffie-Hellman) and derive encryption keys. <b>Everything after this message is encrypted.</b>',
+   eve:'The chosen algorithm and the server\'s key share. Not the shared secret: it was never sent.'},
+  {from:'s',name:'EncryptedExtensions',enc:true,fields:'ALPN: h2 (we\'ll speak HTTP/2)\n…other settings',
+   does:'Extra settings, such as which HTTP version to use.',eve:'Only encrypted bytes.'},
+  {from:'s',name:'Certificate',enc:true,fields:'leaf: shop.example (issuer Example Issuing CA R1)\nintermediate: Example Issuing CA R1 (issuer Example Root CA X1)',
+   does:'The server sends its certificate chain. The browser builds the path to a root in its trust store and checks signatures, dates, the host name against the SAN, and revocation (Step 7).',
+   eve:'Encrypted in TLS 1.3. In TLS 1.2 the certificate travelled in plain text.'},
+  {from:'s',name:'CertificateVerify',enc:true,fields:'algorithm: rsa_pss_rsae_sha256\nsignature over: hash of every handshake message so far',
+   does:'<b>The key moment.</b> The server signs the whole handshake so far with the <b>private key</b> of its certificate. The browser checks it with the public key from the certificate. This proves the server owns the certificate <i>right now</i>, for <i>this</i> connection. A copied certificate fails here.',
+   eve:'Encrypted bytes.'},
+  {from:'s',name:'Finished',enc:true,fields:'MAC (keyed hash) of the whole handshake',
+   does:'A checksum of the entire handshake made with the new keys. If anyone changed any earlier message (for example removed the strong algorithms from ClientHello), the two sides\' checksums won\'t match and the connection is dropped.',
+   eve:'Encrypted bytes.'},
+  {from:'c',name:'Finished',enc:true,fields:'MAC of the whole handshake (browser side)',
+   does:'The browser has accepted the certificate and the CertificateVerify signature, and sends its own checksum. Both sides switch to the final application keys.',
+   eve:'Encrypted bytes.'},
+  {from:'c',name:'HTTP request',enc:true,fields:'GET /account HTTP/2\ncookie: session=…\n(encrypted with AES-128-GCM)',
+   does:'Real data flows, encrypted with fast symmetric encryption. Each record carries an authentication tag, so any change on the way is detected.',
+   eve:'Encrypted records. She can still see their sizes and timing.'}
+];
+let hsI=0;
+function hsRender(){
+  const eve=$('hsEve').checked;
+  $('hsList').innerHTML=HS.map((m,i)=>{
+    const lbl=m.from==='c'?`${m.name} <span class="dir">→</span>`:`<span class="dir">←</span> ${m.name}`;
+    const body=eve?(m.enc?'🔒 encrypted':`<span class="mini">plain text</span>`):(m.enc?'🔒 ':'');
+    return `<li class="${i===hsI?'cur':(i<hsI?'seen':'')}"><span class="who">${m.from==='c'?'Browser':''}</span><div class="bar ${m.enc?'enc':''}" style="text-align:${m.from==='c'?'left':'right'}">${lbl}${eve||m.enc?`<div class="mini">${body}</div>`:''}</div><span class="who">${m.from==='s'?'Server':''}</span></li>`;
+  }).join('');
+  const m=HS[hsI];
+  $('hsInfo').innerHTML=`<h4>${hsI+1} / ${HS.length} · ${m.from==='c'?'Browser → Server':'Server → Browser'}</h4><b>${m.name}</b> ${m.enc?'<span class="tag ok">encrypted</span>':'<span class="tag warn">plain text</span>'}
+    <div class="calc">${esc(m.fields)}</div><p>${m.does}</p>${eve?`<div class="callout case" style="margin:8px 0 0"><b>Eavesdropper sees</b>${m.eve}</div>`:''}`;
+  $('hsPrev').disabled=hsI===0; $('hsNext').disabled=hsI===HS.length-1;
+}
+$('hsNext').onclick=()=>{ if(hsI<HS.length-1){hsI++;hsRender();} };
+$('hsPrev').onclick=()=>{ if(hsI>0){hsI--;hsRender();} };
+$('hsReset').onclick=()=>{ hsI=0; hsRender(); };
+$('hsEve').onchange=hsRender;
+hsRender();
+
+/* =====================================================================
+   Game 2: certificate inspector
+   ===================================================================== */
+const TODAY='2026-12-14';
+function mkKey(p,q,e){ const phi=(p-1)*(q-1); return {n:p*q,e,d:modInv(e,phi)}; }
+const KY={root:mkKey(61,53,17), r1:mkKey(67,71,17), shop:mkKey(89,97,5), mal:mkKey(101,103,7), corp:mkKey(73,79,5)};
+const pub=k=>({n:k.n,e:k.e});
+const tbs=c=>[c.serial,c.subject,c.san.join(','),c.issuer,c.nb,c.na,c.pub.n,c.pub.e,c.ca?'CA':'EE'].join('|');
+function signCert(c,k){ c.sig=modPow(toyHash(tbs(c),k.n),k.d,k.n); return c; }
+const ROOT=signCert({serial:'01',subject:'Example Root CA X1',san:[],issuer:'Example Root CA X1',nb:'2020-01-01',na:'2040-01-01',pub:pub(KY.root),ca:true},KY.root);
+const R1=signCert({serial:'1A',subject:'Example Issuing CA R1',san:[],issuer:'Example Root CA X1',nb:'2024-03-01',na:'2029-03-01',pub:pub(KY.r1),ca:true},KY.root);
+const leaf=(o,k=KY.r1)=>signCert({issuer:'Example Issuing CA R1',ca:false,pub:pub(KY.shop),nb:'2026-10-01',na:'2027-04-19',...o},k);
+const L_ok=leaf({serial:'04:9F:2A',subject:'shop.example',san:['shop.example','www.shop.example']});
+const L_exp=leaf({serial:'03:11:7C',subject:'shop.example',san:['shop.example','www.shop.example'],nb:'2026-05-01',na:'2026-11-17'});
+const L_wild=leaf({serial:'05:2B:90',subject:'*.shop.example',san:['*.shop.example']});
+const L_noint=leaf({serial:'08:44:E1',subject:'shop.example',san:['shop.example']});
+const L_rev=leaf({serial:'5A:3F:01',subject:'shop.example',san:['shop.example','www.shop.example']});
+const L_tamper=leaf({serial:'06:D3:41',subject:'mallory.example',san:['mallory.example'],pub:pub(KY.mal)});
+L_tamper.subject='shop.example'; L_tamper.san=['shop.example'];   // edited after signing
+const L_self=signCert({serial:'00:01',subject:'shop.example',san:['shop.example'],issuer:'shop.example',nb:'2026-12-01',na:'2027-12-01',pub:pub(KY.shop),ca:false},KY.shop);
+const CORP=signCert({serial:'C0',subject:'Corp Proxy Root CA',san:[],issuer:'Corp Proxy Root CA',nb:'2025-01-01',na:'2035-01-01',pub:pub(KY.corp),ca:true},KY.corp);
+const L_corp=signCert({serial:'7E:00:12',subject:'shop.example',san:['shop.example'],issuer:'Corp Proxy Root CA',nb:'2026-12-13',na:'2027-01-12',pub:pub(KY.mal),ca:false},KY.corp);
+const STORE=[ROOT], CRL=['2C:77:0B','5A:3F:01'];
+const CASES=[
+  {host:'shop.example',chain:[L_ok,R1],note:'Every check passes: this is a healthy chain. The root isn\'t sent; the client already has it in its trust store.'},
+  {host:'shop.example',chain:[L_exp,R1],note:'The certificate expired on 17 Nov 2026. Expired certificates are rejected even when everything else is fine, so renewal must be automated. A wrong system clock causes the same error.'},
+  {host:'api.shop.example',chain:[L_wild,R1],note:'<code>*.shop.example</code> stands for exactly one label, so <code>api.shop.example</code> matches.'},
+  {host:'shop.example',chain:[L_wild,R1],note:'<code>*.shop.example</code> does <b>not</b> cover <code>shop.example</code> itself (or <code>a.b.shop.example</code>). A certificate for both needs two SAN entries: <code>shop.example</code> and <code>*.shop.example</code>.'},
+  {host:'shop.example',chain:[L_noint],note:'The server sent only its leaf. The client doesn\'t have "Example Issuing CA R1", so it can\'t build a path to the root. Browsers often hide this mistake; curl and Node.js say "unable to get local issuer certificate". The fix is on the server: send the full chain.'},
+  {host:'shop.example',chain:[L_self],note:'Issuer and subject are the same: the server signed its own certificate. The math is fine, but no one you trust vouches for the key, and anyone (Mallory included) can make one like it.'},
+  {host:'shop.example',chain:[L_tamper,R1],note:'This certificate was issued to <code>mallory.example</code> and someone edited the name to <code>shop.example</code> afterwards. The CA\'s signature covers every field, so the hash no longer matches. Same as the "tamper" mission in Game 1.'},
+  {host:'shop.example',chain:[L_rev,R1],note:'Serial 5A:3F:01 is on the CA\'s revocation list, for example because the server\'s private key leaked.'},
+  {host:'shop.example',chain:[L_corp,CORP],note:'Issued by "Corp Proxy Root CA": a company\'s TLS inspection proxy (Step 11). On company laptops this root is installed in the operating system, so browsers trust it. This tool uses its own trust store, so it fails with "self-signed certificate in certificate chain".'}
+];
+function hostMatch(host,name){
+  if(name.startsWith('*.')){ const suf=name.slice(1); if(!host.endsWith(suf)) return false; const lab=host.slice(0,-suf.length); return lab.length>0&&!lab.includes('.'); }
+  return host===name;
+}
+function sigCheck(c,k){ const v=modPow(c.sig,k.e,k.n), h=toyHash(tbs(c),k.n); return {ok:v===h, m:`signature^e mod n = ${c.sig}^${k.e} mod ${k.n} = ${v} · hash of the fields mod n = ${h} → ${v===h?'match':'no match'}`}; }
+function validate(host,chain){
+  const checks=[]; let fail=null;
+  const add=(ok,name,m,reason)=>{ checks.push({ok,name,m,first:!ok&&!fail}); if(!ok&&!fail) fail=reason; };
+  let cur=chain[0], anchored=false;
+  for(let g=0;g<5;g++){
+    const anchor=STORE.find(r=>r.subject===cur.issuer);
+    if(anchor){ const s=sigCheck(cur,anchor.pub); add(s.ok,`Signature on "${cur.subject}" by trusted root "${anchor.subject}"`,s.m,'sig'); anchored=true; break; }
+    if(cur.issuer===cur.subject){ add(false,`"${cur.subject}" is self-signed and not in the trust store`,'Issuer = Subject. Nobody in your trust store vouches for this key.','untrusted'); break; }
+    const parent=chain.find(c=>c!==cur&&c.subject===cur.issuer);
+    if(!parent){ add(false,`Issuer "${cur.issuer}" not found`,'Not sent by the server and not in the trust store, so the chain can\'t be built.','chain'); break; }
+    const s=sigCheck(cur,parent.pub); add(s.ok,`Signature on "${cur.subject}" by "${parent.subject}"`,s.m,'sig');
+    cur=parent;
+  }
+  if(anchored&&!fail) checks.push({ok:true,name:'Chain reaches a root in the trust store',m:chain.map(c=>c.subject).concat(['Example Root CA X1']).join(' → ')});
+  chain.forEach(c=>{ const ok=c.nb<=TODAY&&TODAY<=c.na; add(ok,`Dates of "${c.subject}"`,`${c.nb} → ${c.na}, today is ${TODAY}`,'dates'); });
+  const L=chain[0], hm=L.san.some(n=>hostMatch(host,n));
+  add(hm,`Host name "${host}" is in the SAN`,`SAN: ${L.san.join(', ')}`,'host');
+  if(L.issuer==='Example Issuing CA R1'){ const rv=CRL.includes(L.serial); add(!rv,'Serial not on the revocation list',`serial ${L.serial} · CRL: ${CRL.join(', ')}`,'revoked'); }
+  else checks.push({ok:null,name:'Revocation',m:'No revocation list for this issuer.'});
+  return {checks,verdict:fail||'trust'};
+}
+const REASONS=[['trust','✅ Trust it'],['dates','❌ Expired / not yet valid'],['host','❌ Wrong host name'],['untrusted','❌ Untrusted issuer or root'],['sig','❌ Signature doesn\'t verify'],['chain','❌ Chain incomplete'],['revoked','❌ Revoked']];
+function certHtml(c,label){
+  return `<div class="cert"><div class="ch"><span>${label}: ${esc(c.subject)}</span>${c.ca?'<span class="tag neutral">CA</span>':''}</div><table>
+  <tr><td>Subject</td><td>${esc(c.subject)}</td></tr>
+  ${c.san.length?`<tr><td>SAN</td><td><code>${c.san.map(esc).join(', ')}</code></td></tr>`:''}
+  <tr><td>Issuer</td><td>${esc(c.issuer)}</td></tr>
+  <tr><td>Valid</td><td>${c.nb} → ${c.na}</td></tr>
+  <tr><td>Serial</td><td><code>${c.serial}</code></td></tr>
+  <tr><td>Public key</td><td><code>n = ${c.pub.n}, e = ${c.pub.e}</code></td></tr>
+  <tr><td>Signature</td><td><code>${c.sig}</code></td></tr></table></div>`;
+}
+let iI=0;
+const inspSaved=()=>Prog.get('insp',{});
+function inspTally(){ const s=inspSaved(), ks=Object.keys(s); return {done:ks.length, right:ks.filter(k=>CASES[k]&&validate(CASES[k].host,CASES[k].chain).verdict===s[k]).length}; }
+function inspRender(){
+  const cs=CASES[iI];
+  $('inspInfo').innerHTML=`<span>Certificate ${iI+1} of ${CASES.length}</span><span>Connecting to <b>https://${cs.host}</b></span><span>Today: 14 Dec 2026</span><span>Client: strict, like curl</span>`;
+  $('inspChain').innerHTML=cs.chain.map((c,i)=>certHtml(c,i===0?'Leaf':`Also sent (#${i+1})`)).join('');
+  $('inspStore').innerHTML=STORE.map(c=>certHtml(c,'Trusted root')).join('');
+  $('inspCrl').innerHTML=`<div class="calc" style="margin:0">Revoked serials: ${CRL.join(', ')}</div>`;
+  $('inspAnswers').innerHTML=REASONS.map(([k,l])=>`<button data-a="${k}">${l}</button>`).join('');
+  $('inspAnswers').dataset.locked='0';
+  $('inspResult').innerHTML=''; $('inspNext').style.display='none';
+  $('inspAnswers').querySelectorAll('button').forEach(b=>b.onclick=()=>inspAnswer(b.dataset.a));
+  const t=inspTally(); $('inspScore').textContent=`${t.right} / ${t.done} correct`;
+}
+function inspAnswer(a){
+  if($('inspAnswers').dataset.locked==='1') return;
+  $('inspAnswers').dataset.locked='1';
+  const saved=inspSaved(); if(saved[iI]!==a){ saved[iI]=a; Prog.set('insp',saved); }
+  const cs=CASES[iI], r=validate(cs.host,cs.chain), right=a===r.verdict;
+  $('inspAnswers').querySelectorAll('button').forEach(b=>{ if(b.dataset.a===r.verdict) b.classList.add('right'); else if(b.dataset.a===a) b.classList.add('wrong'); b.disabled=b.dataset.a!==a&&b.dataset.a!==r.verdict; });
+  const label=REASONS.find(x=>x[0]===r.verdict)[1];
+  $('inspResult').innerHTML=`<div class="verdict ${right?'ok':'bad'}">${right?'Correct':'Not quite'}: ${label}</div><p>${cs.note}</p>
+    <h4 style="margin:10px 0 4px;font-size:.85rem">What the client checked</h4><ul class="checks">${r.checks.map(c=>`<li class="${c.ok===null?'skip':(c.ok?'ok':'bad')}">${c.ok===null?'–':(c.ok?'✓':'✗')} ${esc(c.name)}${c.first?' <b>← the client stops here</b>':''}<span class="m">${esc(c.m)}</span></li>`).join('')}</ul>`;
+  const t=inspTally(); $('inspScore').textContent=`${t.right} / ${t.done} correct`;
+  const last=iI===CASES.length-1;
+  $('inspNext').style.display=''; $('inspNext').textContent=last?'Start again':'Next certificate →';
+  if(last) $('inspResult').innerHTML+=`<div class="callout ok"><b>Done: ${t.right} of ${CASES.length} correct</b>You checked chains, signatures, dates, host names and revocation, the same steps every TLS client runs on every connection.</div>`;
+}
+$('inspNext').onclick=()=>{ if(iI===CASES.length-1){ Prog.set('insp',{}); iI=0; } else iI++; inspRender(); };
+{ const s=inspSaved(), next=CASES.findIndex((c,i)=>!(i in s)); iI=next===-1?CASES.length-1:next; inspRender(); if(next===-1) inspAnswer(s[iI]); }
+
+/* =====================================================================
+   Game 3: man in the middle
+   ===================================================================== */
+const ATTACKS=[
+  {id:'listen',name:'1. Just listen',desc:'Record everything that passes through the hotspot.'},
+  {id:'strip',name:'2. SSL stripping',desc:'Keep Vic on plain http:// while you talk https:// to the bank.'},
+  {id:'self',name:'3. Self-signed certificate',desc:'Answer as bank.example with a certificate you signed yourself.'},
+  {id:'own',name:'4. Real certificate, your own domain',desc:'Use a genuine CA certificate for mallory.example.'},
+  {id:'copy',name:"5. Copy the bank's certificate",desc:"Download the bank's real certificate and present it to Vic."},
+  {id:'misissue',name:'6. Mis-issued certificate',desc:"Trick a public CA the bank doesn't use into issuing one for bank.example."},
+  {id:'rogue',name:"7. Rogue root CA on Vic's laptop",desc:'Earlier malware installed your root CA. Sign whatever you like.'}
+];
+const PW='POST /login HTTP/1.1\nHost: bank.example\n\nuser=vic&password=Summer2026!';
+const ENC='17 03 03 01 2a 8f 3c e1 9b 77 d0 4a 5e … (encrypted record)';
+const LOGIN='<b>bank.example · sign in</b><div class="fake">user: vic</div><div class="fake">password: ••••••••••••</div><div class="fake" style="background:#e5f4e8">✓ Signed in</div>';
+const scr=(icon,url,page,cls='')=>`<div class="browser"><div class="bar"><span>${icon}</span><span class="url">${url}</span></div><div class="page ${cls}">${page}</div></div>`;
+const S={
+  ok:(issuer)=>scr('🔒','https://bank.example/login',LOGIN+(issuer?`<p class="mini">The padlock looks normal. Certificate issuer: <b>${issuer}</b>, but Vic doesn't check.</p>`:'')),
+  http:()=>scr('⚠️ Not secure','http://bank.example/login',LOGIN+'<p class="mini">No padlock. Most people don\'t notice.</p>'),
+  warn:(code,hsts)=>scr('⚠️','https://bank.example','<h5>Your connection is not private</h5><p>Attackers might be trying to steal your information from bank.example.</p><p class="mini"><code>'+code+'</code></p>'+(hsts?'<p><b>You cannot visit bank.example right now because the website uses HSTS.</b></p>':'')+'<div class="btnrow"><span class="btn-safe">Back to safety</span>'+(hsts?'':'<span class="btn-unsafe">Proceed to bank.example (unsafe)</span>')+'</div>','warnpage'),
+  proceeded:()=>scr('⚠️ Not secure','<s>https</s>://bank.example/login',LOGIN+'<p class="mini">Vic clicked "Proceed". The crossed-out https:// is the only sign left.</p>'),
+  fail:()=>scr('⚠️','https://bank.example','<h5>This site can\'t provide a secure connection</h5><p>bank.example sent an invalid response.</p><p class="mini">The handshake failed: the server couldn\'t prove it owns the certificate.</p>','warnpage'),
+  appOk:()=>scr('📱','Bank app','<b>Bank app</b><div class="fake" style="background:#e5f4e8">✓ Signed in as vic</div>'),
+  appFail:(why)=>scr('📱','Bank app','<h5>Can\'t connect securely</h5><p>Please try again later.</p><p class="mini">'+why+'</p>','warnpage')
+};
+function attack(id,c){
+  const br=c.client==='browser', hsts=br&&(c.hsts||c.preload);
+  const hstsWhy=c.hsts?'The browser remembered bank.example\'s HSTS policy from Vic\'s earlier visit':'bank.example is on the HSTS preload list built into the browser';
+  const warnCase=(code,reason)=>{
+    if(!br) return {res:'blocked',screen:S.appFail('The certificate isn\'t signed with the key built into the app (pinning).'),cap:'TLS ClientHello  SNI = bank.example\nMallory → app: her certificate\napp: rejected, connection closed',why:`${reason} The app accepts only the bank's own key, and apps have no "Proceed anyway" button.`};
+    if(hsts) return {res:'blocked',screen:S.warn(code,true),cap:'TLS ClientHello  SNI = bank.example\nMallory → Vic: her certificate\nbrowser: handshake aborted ('+code+')',why:`${reason} ${hstsWhy}, so the warning page has no "Proceed" option. Vic can't click through even if he wants to.`};
+    if(c.click) return {res:'stolen',screen:S.proceeded(),cap:'Vic clicked "Proceed": TLS to Mallory with her certificate\nMallory decrypts, reads, re-encrypts to the bank\n\n'+PW,why:`${reason} The browser warned, but Vic clicked "Proceed anyway", so he sent his password through a TLS connection to Mallory. She decrypted it and passed it on to the bank, so nothing looked broken.`};
+    return {res:'blocked',screen:S.warn(code,false),cap:'TLS ClientHello  SNI = bank.example\nMallory → Vic: her certificate\nbrowser: warning shown, Vic went back',why:`${reason} Vic saw the warning and went back to safety.`};
+  };
+  switch(id){
+    case 'listen':{
+      const lines=[]; if(br&&c.http&&!hsts) lines.push('GET http://bank.example/ HTTP/1.1      ← plain text\nHTTP/1.1 301 → https://bank.example/   ← plain text');
+      lines.push('TLS ClientHello  SNI = bank.example   ← plain text','TLS ServerHello                       ← plain text',ENC,ENC,ENC);
+      return {res:'nothing',screen:br?S.ok():S.appOk(),cap:lines.join('\n'),why:'Mallory sees which site Vic visits (the SNI name), when, and how much data flows. The login itself is inside encrypted TLS records she can\'t read.'+(br&&c.http&&!hsts?' She also saw Vic\'s first plain http:// request and the redirect. Just listening gets her nothing, but an active attacker can hijack that first request (attack 2).':'')};
+    }
+    case 'strip':
+      if(!br) return {res:'blocked',screen:S.appOk(),cap:'TLS ClientHello  SNI = bank.example\n'+ENC,why:'The app has https:// built in, so there\'s never a plain HTTP request to hijack.'};
+      if(!c.http) return {res:'blocked',screen:S.ok(),cap:'TLS ClientHello  SNI = bank.example\n'+ENC,why:'Vic went straight to https://, so there was no plain-HTTP request to hijack. Stripping only works on an http:// first hop.'};
+      if(hsts) return {res:'blocked',screen:S.ok(),cap:'(nothing on plain HTTP: the browser switched to https:// before sending)\nTLS ClientHello  SNI = bank.example\n'+ENC,why:`${hstsWhy}, so it rewrote http:// to https:// <b>before</b> sending anything. Mallory never got a plain request to hijack.`};
+      return {res:'stolen',screen:S.http(),cap:'GET http://bank.example/login   ← plain text, Vic → Mallory\n(Mallory fetches https://bank.example herself\n and rewrites every https:// link to http://)\n\n'+PW,why:'Vic\'s first request was plain HTTP, so Mallory answered it herself and never let Vic reach HTTPS. No certificate was involved, so there was no warning, only a missing padlock. The bank\'s redirect to https:// didn\'t help: Mallory intercepted the request before the redirect could happen.'};
+    case 'self': return warnCase('NET::ERR_CERT_AUTHORITY_INVALID','Mallory signed the certificate herself, and no root in the trust store vouches for it.');
+    case 'own': return warnCase('NET::ERR_CERT_COMMON_NAME_INVALID','The certificate is genuine, but for mallory.example, so the host name check fails for bank.example.');
+    case 'copy':
+      return {res:'blocked',screen:br?S.fail():S.appFail('The server couldn\'t prove it owns the certificate.'),cap:'TLS ClientHello  SNI = bank.example\nMallory → Vic: Certificate (the bank\'s REAL chain) ✓\nMallory → Vic: CertificateVerify  ✗ can\'t sign without the bank\'s private key\nconnection closed by Vic\'s '+(br?'browser':'app'),why:'The chain, dates and host name all checked out, because it really is the bank\'s certificate. But the handshake needs a fresh signature (CertificateVerify) made with the bank\'s <b>private key</b>, which never leaves the bank\'s servers. Mallory can\'t produce it, so the connection fails, and there\'s no "proceed" button for this.'};
+    case 'misissue':
+      if(c.caa) return {res:'blocked',screen:br?S.ok():S.appOk(),cap:'Mallory → CheapCert CA: "certificate for bank.example, please"\nCheapCert → DNS: CAA bank.example?  →  0 issue "example-trust.test"\nCheapCert: refused, not an authorised CA\n\n(Vic connected to the real bank)\n'+ENC,why:'Before issuing, every public CA must check the domain\'s CAA record. bank.example only allows Example Trust, so CheapCert refused. CAA can\'t help if an attacker fools the <i>authorised</i> CA, which is why CT monitoring is the second layer.'};
+      if(!br) return {res:'blocked',screen:S.appFail('The key isn\'t the one built into the app (pinning).'),cap:'Mallory → app: CheapCert certificate for bank.example\napp: key not pinned, connection closed',why:'The certificate is publicly trusted, but the app accepts only the bank\'s own key (pinning).'};
+      if(c.ct) return {res:'detected',screen:S.ok('CheapCert CA'),cap:PW+'\n\n[+3 h] bank\'s CT monitor: new certificate for bank.example from CheapCert CA!\n[+4 h] certificate revoked; CheapCert investigates',why:'The certificate is publicly trusted, so Vic saw a normal padlock and the attack worked at first. But public certificates must be logged in Certificate Transparency, so the bank\'s monitor spotted the unexpected certificate within hours and had it revoked. Detected, not prevented: a CAA record stops the issuance itself.'};
+      return {res:'stolen',screen:S.ok('CheapCert CA'),cap:'CheapCert CA issued a certificate for bank.example to Mallory\n(she fooled its domain check, e.g. with a DNS hijack)\n\n'+PW,why:'Every check passes: chain to a trusted root, valid dates, right host name, and Mallory owns the private key. Any public CA can issue for any domain, which is why CAA records and CT monitoring matter.'};
+    case 'rogue':
+      if(!br) return {res:'blocked',screen:S.appFail('The key isn\'t the one built into the app (pinning).'),cap:'Mallory → app: certificate from Mallory Root CA\napp: key not pinned, connection closed',why:'The app pins the bank\'s key, so a certificate from any other root, even one the laptop or phone trusts, is rejected.'};
+      return {res:'stolen',screen:S.ok('Mallory Root CA'),cap:PW,why:'Vic\'s laptop trusts Mallory\'s root, so her certificate passes every check and the padlock looks normal. HSTS is satisfied (it is HTTPS with a "valid" certificate), browsers don\'t require CT for locally installed roots, and CAA only binds public CAs. This is exactly how corporate TLS inspection works (Step 11), with consent. The defence is on the device, and pinning in apps.'};
+  }
+}
+const cfg=()=>({http:$('mHttp').checked,click:$('mClick').checked,client:$('mClient').value,hsts:$('mHsts').checked,preload:$('mPreload').checked,caa:$('mCaa').checked,ct:$('mCt').checked});
+const OUT={stolen:'🔓 Password stolen',blocked:'🛡️ Attack failed',detected:'👁️ Worked, but detected and revoked',nothing:'— Nothing readable'};
+$('mAttacks').innerHTML=ATTACKS.map(a=>`<button data-at="${a.id}"><b>${a.name}</b><small>${a.desc}</small></button>`).join('');
+$('mAttacks').querySelectorAll('button').forEach(b=>b.onclick=()=>runAttack(b.dataset.at));
+function runAttack(id){
+  const c=cfg(), r=attack(id,c), br=c.client==='browser', hsts=br&&(c.hsts||c.preload);
+  $('mAttacks').querySelectorAll('button').forEach(b=>b.classList.toggle('last',b.dataset.at===id));
+  $('mScreen').innerHTML=r.screen; $('mCap').textContent=r.cap; $('mWhy').innerHTML=r.why;
+  $('mOutcome').className='outcome '+r.res; $('mOutcome').textContent=`${ATTACKS.find(a=>a.id===id).name}: ${OUT[r.res]}`;
+  if(id==='listen') mBoard.complete('listen');
+  if(id==='strip'&&r.res==='stolen') mBoard.complete('strip');
+  if(br&&(id==='self'||id==='own')) mBoard.complete('warn');
+  if(id==='copy') mBoard.complete('copy');
+  if(br&&r.res==='stolen'&&(id==='misissue'||id==='rogue')) mBoard.complete('silent');
+  if(id==='strip'&&br&&c.http&&hsts&&r.res==='blocked') mBoard.complete('dstrip');
+  if((id==='self'||id==='own')&&br&&c.click&&hsts) mBoard.complete('dwarn');
+}
+$('mRunAll').onclick=()=>{
+  const base=cfg(), rows=[]; let browserOk=true;
+  ATTACKS.forEach(a=>{
+    const rb=attack(a.id,{...base,http:true,click:true,client:'browser'}), ra=attack(a.id,{...base,http:true,click:true,client:'app'});
+    if(a.id!=='rogue'&&rb.res==='stolen') browserOk=false;
+    rows.push(`<tr><td>${a.name}</td><td class="${rb.res}">${OUT[rb.res]}</td><td>${OUT[ra.res]}</td></tr>`);
+  });
+  $('mTable').innerHTML=`<table class="score-t"><tr><th>Attack</th><th>Web browser</th><th>Mobile app (pinning)</th></tr>${rows.join('')}</table>
+    <div class="verdict ${browserOk?'ok':'bad'}">${browserOk?'Every network attack is blocked or detected in the browser. Only the rogue root remains: that needs device security, not a website setting.':'Some attacks still steal the password in the browser. Which defences are missing?'}</div>`;
+  if(browserOk) mBoard.complete('dall');
+};
+function setM(o){ const d={http:false,click:false,client:'browser',hsts:false,preload:false,caa:false,ct:false,...o};
+  $('mHttp').checked=d.http; $('mClick').checked=d.click; $('mClient').value=d.client; $('mHsts').checked=d.hsts; $('mPreload').checked=d.preload; $('mCaa').checked=d.caa; $('mCt').checked=d.ct; }
+const mBoard=missionBoard('mitmMissions','mitmScore',[
+  {id:'listen',title:'Attacker: listen and see what HTTPS hides',body:'Run attack 1 and look at what Mallory can and can\'t read.',
+   tip:'Click attack 1. Then look at the "What Mallory captured" panel: which lines are plain text?',
+   explain:'Mallory sees the site name (SNI), timing and sizes, but not the login. TLS protects content, not the fact that Vic visited the bank.',
+   show:()=>{ setM({}); runAttack('listen'); }},
+  {id:'strip',title:'Attacker: steal the password with SSL stripping',body:'Keep Vic on plain HTTP so no certificate is ever involved.',
+   tip:'Stripping needs a first request over plain http://, and a browser that doesn\'t already know the bank is HTTPS-only. Tick "Vic opens an http:// link" and untick both HSTS boxes, then run attack 2.',
+   explain:'No certificate means no warning. The bank\'s redirect to HTTPS never reached Vic, because Mallory answered the first plain request herself.',
+   show:()=>{ setM({http:true}); runAttack('strip'); }},
+  {id:'warn',title:'Attacker: make Vic\'s browser show a certificate warning',body:'Present a certificate the browser can\'t accept for bank.example.',
+   tip:'Try a certificate you signed yourself (attack 3), or a real one for the wrong name (attack 4).',
+   explain:'Both fail a check from Step 7: no trusted issuer, or the wrong host name. The warning is the browser doing its job. The danger is people clicking through it.',
+   show:()=>{ setM({}); runAttack('self'); }},
+  {id:'copy',title:"Attacker: present the bank's real certificate",body:'The certificate is public, so copy it. Why isn\'t that enough?',
+   tip:'Run attack 5 and read the CertificateVerify line in the capture.',
+   explain:'Certificates are public; the private key isn\'t. CertificateVerify needs a fresh signature only the bank\'s private key can make.',
+   show:()=>{ setM({}); runAttack('copy'); }},
+  {id:'silent',title:'Attacker: steal the password over HTTPS with no warning',body:'Vic sees a normal padlock, but Mallory reads everything.',
+   tip:'You need a certificate for bank.example that Vic\'s browser trusts: from a public CA (attack 6, only works without a CAA record) or from a root you planted on the laptop (attack 7).',
+   explain:'When the victim\'s device trusts the attacker\'s certificate, TLS can\'t tell the difference. The certificate issuer is the only clue.',
+   show:()=>{ setM({}); runAttack('rogue'); }},
+  {id:'dstrip',title:'Defender: stop SSL stripping for a victim who opens an http:// link',body:'Switch sides. Keep "Vic opens an http:// link" ticked and make attack 2 fail.',
+   tip:'Which bank setting makes the browser use https:// before any request leaves the laptop? A redirect isn\'t enough: it happens after the plain request.',
+   explain:'HSTS makes the browser upgrade to HTTPS internally, so there\'s no plain first request to hijack. Preload covers even the very first visit.',
+   show:()=>{ setM({http:true,hsts:true}); runAttack('strip'); }},
+  {id:'dwarn',title:'Defender: make sure Vic can\'t click through a fake certificate',body:'Tick "Vic clicks Proceed anyway", then make attack 3 or 4 fail.',
+   tip:'The same setting as in the previous mission also removes the "Proceed" button from certificate warnings.',
+   explain:'On an HSTS site the browser treats certificate errors as fatal: no "Proceed anyway" link. That protects careless users from themselves.',
+   show:()=>{ setM({click:true,preload:true}); runAttack('self'); }},
+  {id:'dall',title:'Defender: block or detect every network attack',body:'Press "Run every attack". Everything except the rogue root must fail or be detected in the browser column.',
+   tip:'You need HSTS (or preload) against stripping and click-through, plus a CAA record or CT monitoring against mis-issued certificates. The rogue root is excluded: no website setting fixes an infected laptop.',
+   explain:'Defence in depth: HSTS preload, CAA and CT monitoring together leave only device-level compromise, which the mobile app\'s pinning also blocks.',
+   show:()=>{ setM({hsts:true,preload:true,caa:true,ct:true}); $('mRunAll').click(); }}
+]);
+
+/* =====================================================================
+   Quiz
+   ===================================================================== */
+const QUIZ=[
+  {q:'Someone on the same café Wi-Fi watches your HTTPS connection to your bank. What can they still see?',o:['Your password','The site name (SNI), timing and amount of data','Your cookies','The pages you read'],a:1,e:'TLS encrypts the content. The site name in ClientHello, IP addresses, timing and sizes stay visible (unless Encrypted Client Hello is used).'},
+  {q:'With p = 5, q = 11 and e = 3, what is the private exponent d?',o:['3','27','40','55'],a:1,e:'φ = 4 × 10 = 40, and 3 × 27 = 81 = 2 × 40 + 1, so d = 27.'},
+  {q:'Why is it safe to publish an RSA public key (e, n)?',o:['It is encrypted with AES','Finding d needs p and q, and factoring a huge n is infeasible','It expires after 90 days','Browsers hide it'],a:1,e:'d comes from φ = (p−1)(q−1). For a 617-digit n, nobody can find p and q.'},
+  {q:"Mallory copies bank.example's real certificate and presents it to a victim. What happens?",o:['The victim sees a padlock and Mallory reads everything','The handshake fails: she can\'t make the CertificateVerify signature without the private key','The browser says the certificate expired','It works only in older browsers'],a:1,e:'The certificate is public. Proving ownership needs a fresh signature with the private key, which stays on the bank\'s servers.'},
+  {q:'A certificate\'s SAN is *.shop.example. Which host does it cover?',o:['shop.example','api.shop.example','a.b.shop.example','All three'],a:1,e:'A wildcard replaces exactly one label. The bare domain and deeper subdomains need their own entries.'},
+  {q:'A site works in Chrome, but curl and Node.js fail everywhere with "unable to get local issuer certificate". Most likely cause?',o:['The site was hacked','The server doesn\'t send its intermediate certificate','curl doesn\'t support TLS 1.3','A DNS problem'],a:1,e:'Browsers can fill in a missing intermediate; command-line clients can\'t. Fix it on the server by sending the full chain.'},
+  {q:'Which defence stops SSL stripping even on a browser\'s very first visit to the site?',o:['A 301 redirect to https://','The HSTS header','The HSTS preload list','A CAA record'],a:2,e:'The HSTS header only works after a first visit. Preload builds the rule into the browser, and a redirect still leaves the first request in plain HTTP.'},
+  {q:'A customer\'s scan agent fails with SELF_SIGNED_CERT_IN_CHAIN, but only from their office network, and the browser works fine. Best next step?',o:['Set NODE_TLS_REJECT_UNAUTHORIZED=0 permanently','Check which issuer the agent sees: probably a TLS inspection proxy. Give the tool the company root CA or exempt the host','Ask the site to buy an EV certificate','Switch the scan to http://'],a:1,e:'Corporate proxies re-sign traffic with their own root. The OS trusts it; the tool\'s own trust store doesn\'t. Turning verification off would accept any attacker too (CWE-295).'},
+  {q:'What does forward secrecy mean in TLS 1.3?',o:['Certificates are renewed before they expire','Stealing the server\'s private key later can\'t decrypt traffic recorded earlier','The client sends data before the handshake finishes','Old TLS versions are blocked'],a:1,e:'Session keys come from one-time Diffie-Hellman secrets that are thrown away. The long-term key only signs.'}
+];
+let qScore=0,qAns=0;
+$('quiz').innerHTML=QUIZ.map((x,i)=>`<div class="q" data-q="${i}"><b>${i+1}. ${esc(x.q)}</b><div class="opts">${x.o.map((o,j)=>`<button data-j="${j}">${esc(o)}</button>`).join('')}</div><div class="fb"></div></div>`).join('');
+$('quiz').querySelectorAll('.q').forEach(qd=>{
+  const i=+qd.dataset.q;
+  qd.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    if(qd.dataset.done) return; qd.dataset.done='1';
+    const j=+b.dataset.j, right=j===QUIZ[i].a;
+    b.classList.add(right?'right':'wrong'); qd.querySelectorAll('button')[QUIZ[i].a].classList.add('right');
+    const fb=qd.querySelector('.fb'); fb.style.display='block'; fb.innerHTML=(right?'✅ ':'❌ ')+esc(QUIZ[i].e);
+    qAns++; if(right) qScore++; $('quizScore').textContent=`Score: ${qScore} / ${qAns}`;
+    const saved=Prog.get('quiz',{}); if(saved[i]!==j){ saved[i]=j; Prog.set('quiz',saved); }
+  });
+});
+{ const saved=Prog.get('quiz',{}); Object.keys(saved).forEach(i=>{ const qd=$('quiz').querySelector(`.q[data-q="${i}"]`); const b=qd&&qd.querySelectorAll('button')[saved[i]]; if(b) b.click(); }); }
+
+/* =====================================================================
+   Navigation: active step + progress
+   ===================================================================== */
+const links=[...document.querySelectorAll('#toc a')];
+const secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+function onScroll(){
+  const y=window.scrollY+window.innerHeight*0.3; let idx=0;
+  secs.forEach((s,i)=>{ if(s.offsetTop<=y) idx=i; });
+  links.forEach((a,i)=>{ a.classList.toggle('active',i===idx); if(i<idx) a.classList.add('seen'); });
+  const h=document.documentElement.scrollHeight-window.innerHeight;
+  $('prog').style.width=(h>0?Math.min(100,window.scrollY/h*100):0)+'%';
+}
+window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+renderProgBox();
+}
+</script>
+</body>
+</html>
